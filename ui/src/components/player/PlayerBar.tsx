@@ -116,7 +116,7 @@ export function PlayerBar() {
                 </button>
                 {currentTrack.album_title && (
                   <>
-                    <span className="text-white/35">•</span>
+                    <span className="text-white/55">•</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -329,7 +329,7 @@ export function PlayerBar() {
                 type="button"
                 aria-label={preferences.volume <= 0.005 ? "Rétablir le son" : "Muet"}
                 onClick={() => void commands.toggleMute()}
-                className="text-white/65 hover:text-white transition-colors cursor-pointer"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
               >
                 {preferences.bit_perfect_lock ? (
                   <Lock className="h-3.5 w-3.5 text-[#30D158]" />

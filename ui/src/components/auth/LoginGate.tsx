@@ -52,7 +52,7 @@ export function LoginGate() {
           {loading ? "Fenêtre TIDAL ouverte…" : "Se connecter avec TIDAL"}
         </Button>
 
-        <div className="mt-5 flex items-center justify-center gap-2 text-xs text-white/40">
+        <div className="mt-5 flex items-center justify-center gap-2 text-xs text-white/55">
           <ShieldCheck className="h-3.5 w-3.5 text-[#30D158]" />
           <span>FLAC Hi-Res 24-bit / 192 kHz • WASAPI Exclusif Bit-Perfect</span>
         </div>

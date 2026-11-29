@@ -46,15 +46,15 @@ export function CreditsDialog() {
 
         <div className="max-h-96 space-y-4 overflow-y-auto pr-1">
           {loading ? (
-            <p className="py-6 text-center text-xs text-white/45">Chargement des crédits…</p>
+            <p className="py-6 text-center text-xs text-white/55">Chargement des crédits…</p>
           ) : !credits || credits.groups.length === 0 ? (
-            <p className="py-6 text-center text-xs text-white/45">
+            <p className="py-6 text-center text-xs text-white/55">
               Aucun crédit détaillé disponible pour ce titre.
             </p>
           ) : (
             credits.groups.map((group) => (
               <div key={group.role} className="space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/45">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
                   {group.role}
                 </p>
                 <p className="text-sm text-white/90">{group.contributors.join(", ")}</p>

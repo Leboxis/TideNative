@@ -358,7 +358,7 @@ export function VirtualTrackList({
                   toast.error(res.error);
                 }
               }}
-              className={`transition-opacity cursor-pointer ${
+              className={`flex h-6 w-6 items-center justify-center rounded-md transition-opacity cursor-pointer ${
                 isFav
                   ? "text-[#FF2D55] opacity-100"
                   : "text-white/55 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-white"
@@ -373,7 +373,7 @@ export function VirtualTrackList({
                 e.stopPropagation();
                 openAddToPlaylist(track);
               }}
-              className="text-white/55 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-white transition-opacity cursor-pointer"
+              className="flex h-6 w-6 items-center justify-center rounded-md text-white/55 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-white transition-opacity cursor-pointer"
             >
               <MoreHorizontal className="h-3.5 w-3.5" />
             </button>

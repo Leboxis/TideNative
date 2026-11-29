@@ -1719,6 +1719,132 @@ impl TidalApiClient {
         }
         Ok(Vec::new())
     }
+
+    /// Charge jusqu'à 4 artistes d'un titre TIDAL avec leur miniature de profil (`picture_id`).
+    ///
+    /// Interroge `GET /v1/tracks/{id}` (repli OpenAPI v2 `tracks/{id}/relationships/artists?include=artists,artists.profileArt`),
+    /// puis complète en parallèle les `picture_id` manquants via `GET /v1/artists/{id}` (ou OpenAPI v2 `profileArt`).
+    pub async fn track_artists(&self, track_id: u64) -> Result<Vec<ArtistSummary>> {
+        const MAX_TRACK_ARTISTS: usize = 4;
+        let sess = self.ensure_session().await?;
+        let cc = sess.country_code.as_str();
+        let path = format!("tracks/{track_id}");
+
+        let mut artists = match self
+            .auth
+            .get_v1::<RawTrack>(&path, &[("countryCode", cc)])
+            .await
+        {
+            Ok(raw) => parse_track_artists_from_raw(raw, MAX_TRACK_ARTISTS),
+            Err(AuthError::Api { status: 404, .. }) => Vec::new(),
+            Err(err) => {
+                let oa_path = format!("tracks/{track_id}/relationships/artists");
+                if let Ok(doc) = self
+                    .auth
+                    .get_openapi_v2::<Value>(
+                        &oa_path,
+                        &[
+                            ("include", "artists,artists.profileArt"),
+                            ("countryCode", cc),
+                        ],
+                    )
+                    .await
+                {
+                    let mut oa_artists = parse_jsonapi_results(&doc).artists;
+                    oa_artists.truncate(MAX_TRACK_ARTISTS);
+                    return Ok(oa_artists);
+                }
+                return Err(err.into());
+            }
+        };
+
+        if artists.is_empty() {
+            let oa_path = format!("tracks/{track_id}/relationships/artists");
+            if let Ok(doc) = self
+                .auth
+                .get_openapi_v2::<Value>(
+                    &oa_path,
+                    &[
+                        ("include", "artists,artists.profileArt"),
+                        ("countryCode", cc),
+                    ],
+                )
+                .await
+            {
+                artists = parse_jsonapi_results(&doc).artists;
+                artists.truncate(MAX_TRACK_ARTISTS);
+            }
+        }
+
+        if artists.iter().all(|a| a.picture_id.is_some()) {
+            return Ok(artists);
+        }
+
+        let mut it = artists.into_iter();
+        let (a0, a1, a2, a3) = (it.next(), it.next(), it.next(), it.next());
+        let (r0, r1, r2, r3) = tokio::join!(
+            self.enrich_artist_picture_opt(a0, cc),
+            self.enrich_artist_picture_opt(a1, cc),
+            self.enrich_artist_picture_opt(a2, cc),
+            self.enrich_artist_picture_opt(a3, cc),
+        );
+        Ok([r0, r1, r2, r3].into_iter().flatten().collect())
+    }
+
+    async fn enrich_artist_picture_opt(
+        &self,
+        artist: Option<ArtistSummary>,
+        cc: &str,
+    ) -> Option<ArtistSummary> {
+        let mut artist = artist?;
+        if artist.picture_id.is_some() {
+            return Some(artist);
+        }
+        let path = format!("artists/{}", artist.id);
+        if let Ok(raw) = self
+            .auth
+            .get_v1::<RawArtist>(&path, &[("countryCode", cc)])
+            .await
+        {
+            if let Some(pic) = raw.picture.filter(|p| !p.trim().is_empty()) {
+                artist.picture_id = Some(pic);
+                return Some(artist);
+            }
+        }
+        if let Ok(doc) = self
+            .auth
+            .get_openapi_v2::<Value>(
+                &path,
+                &[("include", "profileArt"), ("countryCode", cc)],
+            )
+            .await
+        {
+            if let Some(found) = parse_jsonapi_results(&doc)
+                .artists
+                .into_iter()
+                .find(|a| a.id == artist.id)
+            {
+                artist.picture_id = found.picture_id;
+            }
+        }
+        Some(artist)
+    }
+}
+
+fn parse_track_artists_from_raw(raw: RawTrack, max_artists: usize) -> Vec<ArtistSummary> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for artist in raw.artists.into_iter().chain(raw.artist.into_iter()) {
+        if artist.id > 0 && seen.insert(artist.id) {
+            if let Some(summary) = artist.into_summary() {
+                out.push(summary);
+                if out.len() >= max_artists {
+                    break;
+                }
+            }
+        }
+    }
+    out
 }
 
 fn is_not_found(err: &AuthError) -> bool {
@@ -3447,5 +3573,35 @@ mod tests {
         assert_eq!(deduped[0].audio_quality.as_deref(), Some("HI_RES_LOSSLESS"));
         assert_eq!(deduped[1].id, 1004);
         assert_eq!(deduped[1].title, "After Hours (Deluxe)");
+    }
+
+    #[test]
+    fn parses_and_caps_track_artists_from_raw_track() {
+        let raw: RawTrack = serde_json::from_value(json!({
+            "id": 99,
+            "title": "Timeless",
+            "duration": 256,
+            "artist": { "id": 1, "name": "The Weeknd", "picture": "pic-1" },
+            "artists": [
+                { "id": 1, "name": "The Weeknd", "picture": "pic-1" },
+                { "id": 2, "name": "Playboi Carti", "picture": null },
+                { "id": 1, "name": "The Weeknd", "picture": "pic-1" },
+                { "id": 3, "name": "Artist Three", "picture": "pic-3" },
+                { "id": 4, "name": "Artist Four", "picture": "pic-4" },
+                { "id": 5, "name": "Artist Five", "picture": "pic-5" }
+            ]
+        }))
+        .expect("RawTrack valide");
+
+        let artists = parse_track_artists_from_raw(raw, 4);
+        assert_eq!(artists.len(), 4);
+        assert_eq!(artists[0].id, 1);
+        assert_eq!(artists[0].name, "The Weeknd");
+        assert_eq!(artists[0].picture_id.as_deref(), Some("pic-1"));
+        assert_eq!(artists[1].id, 2);
+        assert_eq!(artists[1].name, "Playboi Carti");
+        assert_eq!(artists[1].picture_id, None);
+        assert_eq!(artists[2].id, 3);
+        assert_eq!(artists[3].id, 4);
     }
 }

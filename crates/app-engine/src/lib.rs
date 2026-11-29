@@ -4,24 +4,31 @@ pub mod playlist_io;
 pub mod queue;
 pub mod runtime;
 
-use crate::activity::{ActivityPeriod, ActivityState, LastFmStatus};
+use crate::activity::{ActivityPeriod, ActivityState, LastFmAuthChallenge, LastFmStatus};
 use crate::library::{
     LibraryState, curate_diverse_discover_tracks, filter_tracks, filter_tracks_with_positions,
     pick_diverse_seed_artists, pick_diverse_seed_tracks,
 };
 pub use crate::playlist_io::{PlaylistExportFormat, PlaylistExportPayload, PlaylistImportResult};
-use crate::queue::{QueueState, TrackStep, next_track_index_for_transition, next_track_step, previous_track_step, track_finished_step};
-use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use crate::queue::{
+    QueueState, TrackStep, next_track_index_for_transition, next_track_step, previous_track_step,
+    track_finished_step,
+};
 use parking_lot::{Mutex, RwLock};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 use tidal_api::TidalApiClient;
-use tidal_audio_wasapi::{WasapiStreamConfig, enumerate_output_devices, live_audio_levels, set_realtime_volume};
+use tidal_audio_wasapi::{
+    WasapiStreamConfig, enumerate_output_devices, live_audio_levels, set_realtime_volume,
+};
 use tidal_auth::client::TidalClient;
 use tidal_auth::store;
 use tidal_auth::{ClientCredentials, TokenSet};
-use tidal_cache::{CacheDb, CoverCache, SnapshotStore, default_covers_dir, default_db_path, default_snapshot_path};
+use tidal_cache::{
+    CacheDb, CoverCache, SnapshotStore, default_covers_dir, default_db_path, default_snapshot_path,
+};
 use tidal_core::{
     AlbumSummary, AppPreferences, ArtistDetailData, ArtistSummary, AudioDeviceDescriptor,
     CoverPalette, ExploreHubData, ListeningActivityStats, MixSummary, PlaybackState,
@@ -390,7 +397,8 @@ impl AppEngine {
     }
 
     pub(crate) fn update_atomic_buffered(&self, buffered_ms: u64) {
-        self.atomic_buffered_ms.store(buffered_ms, Ordering::Relaxed);
+        self.atomic_buffered_ms
+            .store(buffered_ms, Ordering::Relaxed);
     }
 
     async fn run_db<T, F>(&self, op: F) -> Option<T>
@@ -610,10 +618,7 @@ impl AppEngine {
     pub async fn dispatch_smtc_command(self: &Arc<Self>, cmd: SmtcCommand) {
         match cmd {
             SmtcCommand::Play => {
-                let is_playing = matches!(
-                    self.playback.read().state,
-                    PlaybackState::Playing
-                );
+                let is_playing = matches!(self.playback.read().state, PlaybackState::Playing);
                 if !is_playing {
                     let _ = self.toggle_play_pause().await;
                 }
@@ -712,18 +717,13 @@ impl AppEngine {
     fn api_handle(&self) -> EngineResult<Arc<TidalApiClient>> {
         self.session
             .read()
-            
             .as_ref()
             .map(|s| Arc::clone(&s.api))
             .ok_or(EngineError::NotAuthenticated)
     }
 
     fn player_handle(&self) -> Option<PlayerHandle> {
-        self.session
-            .read()
-            
-            .as_ref()
-            .map(|s| s.player.clone())
+        self.session.read().as_ref().map(|s| s.player.clone())
     }
 
     fn build_snapshot(&self) -> UiSnapshot {
@@ -811,7 +811,9 @@ impl AppEngine {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        let prev = self.last_position_persist_epoch_secs.load(Ordering::Relaxed);
+        let prev = self
+            .last_position_persist_epoch_secs
+            .load(Ordering::Relaxed);
         if now_secs.saturating_sub(prev) >= 10
             && self
                 .last_position_persist_epoch_secs
@@ -822,7 +824,10 @@ impl AppEngine {
         }
     }
 
-    pub async fn complete_web_login(self: &Arc<Self>, web: WebTidalSession) -> EngineResult<BootstrapState> {
+    pub async fn complete_web_login(
+        self: &Arc<Self>,
+        web: WebTidalSession,
+    ) -> EngineResult<BootstrapState> {
         let token = TokenSet::from_web_session(web.access_token, web.refresh_token, web.expires_in);
         store::save(&token).map_err(|e| EngineError::Api(e.to_string()))?;
         self.attach_authenticated_token(token, None, None);
@@ -987,18 +992,14 @@ impl AppEngine {
                     let http = self.http.clone();
                     let t_clone = track.clone();
                     self.rt.spawn(async move {
-                        let _ = tidal_api::lastfm::update_now_playing(&http, &creds, &t_clone).await;
+                        let _ =
+                            tidal_api::lastfm::update_now_playing(&http, &creds, &t_clone).await;
                     });
                 }
             }
         }
 
-        let current_palette = self
-            .playback
-            .read()
-            
-            .current_palette
-            .clone();
+        let current_palette = self.playback.read().current_palette.clone();
         self.emit(EngineEvent::TrackChanged {
             track: Some(track.clone()),
             palette: current_palette,
@@ -1016,7 +1017,11 @@ impl AppEngine {
                     let mut pb = eng.playback.write();
                     if pb.queue.current_track.as_ref().map(|t| t.id) == Some(track_id) {
                         pb.current_palette = palette.clone();
-                        Some((pb.queue.current_track.clone(), pb.queue.queue_index.map(|i| i as u32), pb.queue.duration_ms))
+                        Some((
+                            pb.queue.current_track.clone(),
+                            pb.queue.queue_index.map(|i| i as u32),
+                            pb.queue.duration_ms,
+                        ))
                     } else {
                         None
                     }
@@ -1071,7 +1076,8 @@ impl AppEngine {
             PlaybackState::Paused => player.play(),
             PlaybackState::Stopped | PlaybackState::Error(_) => {
                 if let Some((track, q_idx, resume_seek)) = resume_info {
-                    self.start_track_playback_at(track, q_idx, resume_seek).await?;
+                    self.start_track_playback_at(track, q_idx, resume_seek)
+                        .await?;
                 } else {
                     let has_queue = !self.playback.read().queue.queue.is_empty();
                     if has_queue {
@@ -1105,7 +1111,11 @@ impl AppEngine {
         let prefs = self.preferences();
         let step = {
             let pb = self.playback.read();
-            next_track_step(pb.queue.queue_index, pb.queue.queue.len(), prefs.repeat_mode)
+            next_track_step(
+                pb.queue.queue_index,
+                pb.queue.queue.len(),
+                prefs.repeat_mode,
+            )
         };
         match step {
             TrackStep::Play(idx) => self.play_queue_index(idx).await,
@@ -1194,7 +1204,10 @@ impl AppEngine {
         let (queue, queue_index) = {
             let mut pb = self.playback.write();
             pb.queue.toggle_shuffle(enabled);
-            (pb.queue.queue.clone(), pb.queue.queue_index.map(|i| i as u32))
+            (
+                pb.queue.queue.clone(),
+                pb.queue.queue_index.map(|i| i as u32),
+            )
         };
         if let Some(player) = self.player_handle() {
             self.sync_gapless_and_prefetch(&player, &self.preferences());
@@ -1227,7 +1240,10 @@ impl AppEngine {
         let (queue, queue_index) = {
             let mut pb = self.playback.write();
             pb.queue.insert_next(track);
-            (pb.queue.queue.clone(), pb.queue.queue_index.map(|i| i as u32))
+            (
+                pb.queue.queue.clone(),
+                pb.queue.queue_index.map(|i| i as u32),
+            )
         };
         if let Some(player) = self.player_handle() {
             self.sync_gapless_and_prefetch(&player, &self.preferences());
@@ -1240,7 +1256,10 @@ impl AppEngine {
         let (queue, queue_index) = {
             let mut pb = self.playback.write();
             pb.queue.append(track);
-            (pb.queue.queue.clone(), pb.queue.queue_index.map(|i| i as u32))
+            (
+                pb.queue.queue.clone(),
+                pb.queue.queue_index.map(|i| i as u32),
+            )
         };
         if let Some(player) = self.player_handle() {
             self.sync_gapless_and_prefetch(&player, &self.preferences());
@@ -1253,7 +1272,11 @@ impl AppEngine {
         let (changed, queue, queue_index) = {
             let mut pb = self.playback.write();
             let ok = pb.queue.remove_at(index);
-            (ok, pb.queue.queue.clone(), pb.queue.queue_index.map(|i| i as u32))
+            (
+                ok,
+                pb.queue.queue.clone(),
+                pb.queue.queue_index.map(|i| i as u32),
+            )
         };
         if changed {
             if let Some(player) = self.player_handle() {
@@ -1268,7 +1291,11 @@ impl AppEngine {
         let (changed, queue, queue_index) = {
             let mut pb = self.playback.write();
             let ok = pb.queue.move_item(from_idx, to_idx);
-            (ok, pb.queue.queue.clone(), pb.queue.queue_index.map(|i| i as u32))
+            (
+                ok,
+                pb.queue.queue.clone(),
+                pb.queue.queue_index.map(|i| i as u32),
+            )
         };
         if changed {
             if let Some(player) = self.player_handle() {
@@ -1283,7 +1310,10 @@ impl AppEngine {
         let (queue, queue_index) = {
             let mut pb = self.playback.write();
             pb.queue.clear_upcoming();
-            (pb.queue.queue.clone(), pb.queue.queue_index.map(|i| i as u32))
+            (
+                pb.queue.queue.clone(),
+                pb.queue.queue_index.map(|i| i as u32),
+            )
         };
         if let Some(player) = self.player_handle() {
             self.sync_gapless_and_prefetch(&player, &self.preferences());
@@ -1314,7 +1344,11 @@ impl AppEngine {
                 return;
             }
             (
-                track_finished_step(pb.queue.queue_index, pb.queue.queue.len(), prefs.repeat_mode),
+                track_finished_step(
+                    pb.queue.queue_index,
+                    pb.queue.queue.len(),
+                    prefs.repeat_mode,
+                ),
                 pb.queue.generation(),
                 Some(finished_track_id),
                 cur.and_then(|t| t.artist_id),
@@ -1401,7 +1435,12 @@ impl AppEngine {
                     if duration_ms > 0 {
                         pb.queue.duration_ms = duration_ms;
                     }
-                    (t, Some(idx as u32), pb.queue.duration_ms, pb.current_palette.clone())
+                    (
+                        t,
+                        Some(idx as u32),
+                        pb.queue.duration_ms,
+                        pb.current_palette.clone(),
+                    )
                 })
             } else {
                 None
@@ -1433,7 +1472,11 @@ impl AppEngine {
                         let mut pb = eng.playback.write();
                         if pb.queue.current_track.as_ref().map(|t| t.id) == Some(tid) {
                             pb.current_palette = pal.clone();
-                            Some((pb.queue.current_track.clone(), pb.queue.queue_index.map(|i| i as u32), pb.queue.duration_ms))
+                            Some((
+                                pb.queue.current_track.clone(),
+                                pb.queue.queue_index.map(|i| i as u32),
+                                pb.queue.duration_ms,
+                            ))
                         } else {
                             None
                         }
@@ -1491,8 +1534,7 @@ impl AppEngine {
     ) -> Vec<TrackSummary> {
         let prefs = self.preferences();
         let recent = self.playback.read().queue.play_history.clone();
-        let favorite_ids: std::collections::HashSet<u64> =
-            favorites.iter().map(|t| t.id).collect();
+        let favorite_ids: std::collections::HashSet<u64> = favorites.iter().map(|t| t.id).collect();
 
         let seed_tracks = pick_diverse_seed_tracks(&recent, favorites, rotation, 3);
         let seed_artists = pick_diverse_seed_artists(favorite_artists, rotation, 2);
@@ -1720,7 +1762,10 @@ impl AppEngine {
         Ok(payload)
     }
 
-    pub async fn search_hybrid(self: &Arc<Self>, query: String) -> EngineResult<HybridSearchResults> {
+    pub async fn search_hybrid(
+        self: &Arc<Self>,
+        query: String,
+    ) -> EngineResult<HybridSearchResults> {
         let trimmed = query.trim().to_string();
         let seq = {
             let mut lib = self.library.write();
@@ -1773,11 +1818,17 @@ impl AppEngine {
         }
 
         let prefs = self.preferences();
-        let local_tracks = filter_tracks(local_tracks, prefs.allow_explicit, prefs.allow_ai_content);
+        let local_tracks =
+            filter_tracks(local_tracks, prefs.allow_explicit, prefs.allow_ai_content);
         let mut remote = remote;
         remote.tracks = filter_tracks(remote.tracks, prefs.allow_explicit, prefs.allow_ai_content);
         if let Some(TopHit::Track(ref t)) = remote.top_hit {
-            if filter_tracks(vec![t.clone()], prefs.allow_explicit, prefs.allow_ai_content).is_empty()
+            if filter_tracks(
+                vec![t.clone()],
+                prefs.allow_explicit,
+                prefs.allow_ai_content,
+            )
+            .is_empty()
             {
                 remote.top_hit = None;
             }
@@ -1792,7 +1843,10 @@ impl AppEngine {
         })
     }
 
-    pub async fn search_suggestions(self: &Arc<Self>, query: String) -> EngineResult<SearchSuggestions> {
+    pub async fn search_suggestions(
+        self: &Arc<Self>,
+        query: String,
+    ) -> EngineResult<SearchSuggestions> {
         let trimmed = query.trim().to_string();
         if trimmed.is_empty() {
             replace_abort_handle(&self.active_search_suggestions, None);
@@ -1846,22 +1900,19 @@ impl AppEngine {
             api.similar_albums(album_id),
         );
         let tracks = tracks_res.map_err(|e| EngineError::Api(e.to_string()))?;
-        let album = details_res
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| {
-                let first = tracks.first();
-                AlbumSummary {
-                    id: album_id,
-                    title: first.map(|t| t.album_title.clone()).unwrap_or_default(),
-                    artist_name: first.map(|t| t.artist_name.clone()).unwrap_or_default(),
-                    artist_id: first.and_then(|t| t.artist_id),
-                    cover_id: first.and_then(|t| t.cover_id.clone()),
-                    release_date: None,
-                    number_of_tracks: tracks.len() as u32,
-                    audio_quality: first.and_then(|t| t.audio_quality.clone()),
-                }
-            });
+        let album = details_res.ok().flatten().unwrap_or_else(|| {
+            let first = tracks.first();
+            AlbumSummary {
+                id: album_id,
+                title: first.map(|t| t.album_title.clone()).unwrap_or_default(),
+                artist_name: first.map(|t| t.artist_name.clone()).unwrap_or_default(),
+                artist_id: first.and_then(|t| t.artist_id),
+                cover_id: first.and_then(|t| t.cover_id.clone()),
+                release_date: None,
+                number_of_tracks: tracks.len() as u32,
+                audio_quality: first.and_then(|t| t.audio_quality.clone()),
+            }
+        });
         let is_favorite = self.library.read().favorite_album_ids.contains(&album_id);
         let prefs = self.preferences();
         Ok(AlbumDetailData {
@@ -1898,7 +1949,9 @@ impl AppEngine {
             .await
             .map_err(|e| EngineError::Api(e.to_string()))?;
         if tracks.is_empty() {
-            return Err(EngineError::Api("aucune piste radio trouvée pour cet album".into()));
+            return Err(EngineError::Api(
+                "aucune piste radio trouvée pour cet album".into(),
+            ));
         }
         self.play_tracks(tracks, 0).await
     }
@@ -1950,14 +2003,21 @@ impl AppEngine {
         })
     }
 
-    pub async fn get_mix_tracks(self: &Arc<Self>, mix_id: String) -> EngineResult<Vec<TrackSummary>> {
+    pub async fn get_mix_tracks(
+        self: &Arc<Self>,
+        mix_id: String,
+    ) -> EngineResult<Vec<TrackSummary>> {
         let api = self.api_handle()?;
         let tracks = api
             .mix_tracks(&mix_id, 60)
             .await
             .map_err(|e| EngineError::Api(e.to_string()))?;
         let prefs = self.preferences();
-        Ok(filter_tracks(tracks, prefs.allow_explicit, prefs.allow_ai_content))
+        Ok(filter_tracks(
+            tracks,
+            prefs.allow_explicit,
+            prefs.allow_ai_content,
+        ))
     }
 
     pub async fn get_lyrics(self: &Arc<Self>, track_id: u64) -> EngineResult<Option<TrackLyrics>> {
@@ -1974,7 +2034,20 @@ impl AppEngine {
             .map_err(|e| EngineError::Api(e.to_string()))
     }
 
-    pub async fn toggle_favorite_track(self: &Arc<Self>, track: TrackSummary) -> EngineResult<bool> {
+    pub async fn get_track_artists(
+        self: &Arc<Self>,
+        track_id: u64,
+    ) -> EngineResult<Vec<ArtistSummary>> {
+        let api = self.api_handle()?;
+        api.track_artists(track_id)
+            .await
+            .map_err(|e| EngineError::Api(e.to_string()))
+    }
+
+    pub async fn toggle_favorite_track(
+        self: &Arc<Self>,
+        track: TrackSummary,
+    ) -> EngineResult<bool> {
         let api = self.api_handle()?;
         let added = {
             let mut lib = self.library.write();
@@ -2332,8 +2405,7 @@ impl AppEngine {
     }
 
     pub async fn refresh_devices(self: &Arc<Self>) -> EngineResult<Vec<AudioDeviceDescriptor>> {
-        let devices =
-            enumerate_output_devices().map_err(|e| EngineError::Audio(e.to_string()))?;
+        let devices = enumerate_output_devices().map_err(|e| EngineError::Audio(e.to_string()))?;
         self.set_devices(devices.clone());
         self.emit(EngineEvent::DevicesEnumerated {
             devices: devices.clone(),
@@ -2341,22 +2413,42 @@ impl AppEngine {
         Ok(devices)
     }
 
-    pub async fn connect_lastfm(
+    pub async fn begin_lastfm_auth(
         self: &Arc<Self>,
         api_key: String,
         api_secret: String,
-        username: String,
-        password: String,
+    ) -> EngineResult<LastFmAuthChallenge> {
+        let (api_key, api_secret) = resolve_lastfm_app_credentials(&api_key, &api_secret)?;
+        let token = tidal_api::lastfm::request_auth_token(&self.http, &api_key, &api_secret)
+            .await
+            .map_err(|e| EngineError::Api(e.to_string()))?;
+
+        let mut auth_url = reqwest::Url::parse("https://www.last.fm/api/auth/")
+            .map_err(|e| EngineError::Api(format!("URL Last.fm invalide : {e}")))?;
+        auth_url
+            .query_pairs_mut()
+            .append_pair("api_key", &api_key)
+            .append_pair("token", &token);
+        tidal_platform_win::open_url_in_browser(auth_url.as_str())
+            .map_err(|e| EngineError::Api(e.to_string()))?;
+
+        Ok(LastFmAuthChallenge {
+            token,
+            auth_url: auth_url.to_string(),
+        })
+    }
+
+    pub async fn complete_lastfm_auth(
+        self: &Arc<Self>,
+        api_key: String,
+        api_secret: String,
+        token: String,
     ) -> EngineResult<LastFmStatus> {
-        let creds = tidal_api::lastfm::authenticate_mobile(
-            &self.http,
-            api_key.trim(),
-            api_secret.trim(),
-            username.trim(),
-            &password,
-        )
-        .await
-        .map_err(|e| EngineError::Api(e.to_string()))?;
+        let (api_key, api_secret) = resolve_lastfm_app_credentials(&api_key, &api_secret)?;
+        let creds =
+            tidal_api::lastfm::authenticate_token(&self.http, &api_key, &api_secret, token.trim())
+                .await
+                .map_err(|e| EngineError::Api(e.to_string()))?;
 
         let status = {
             let mut act = self.activity.lock();
@@ -2397,7 +2489,10 @@ impl AppEngine {
     ) -> EngineResult<ListeningActivityStats> {
         self.flush_active_listening_progress_async(true).await;
         let days = period.window_days();
-        match self.run_db(move |db| db.load_listening_stats(days, 15)).await {
+        match self
+            .run_db(move |db| db.load_listening_stats(days, 15))
+            .await
+        {
             Some(res) => res.map_err(|e| EngineError::Cache(e.to_string())),
             None => Ok(ListeningActivityStats::default()),
         }
@@ -2410,6 +2505,30 @@ impl AppEngine {
         }
         Ok(())
     }
+}
+
+fn resolve_lastfm_app_credentials(
+    api_key: &str,
+    api_secret: &str,
+) -> EngineResult<(String, String)> {
+    let api_key = if api_key.trim().is_empty() {
+        std::env::var("TIDENATIVE_LASTFM_API_KEY").unwrap_or_default()
+    } else {
+        api_key.trim().to_string()
+    };
+    let api_secret = if api_secret.trim().is_empty() {
+        std::env::var("TIDENATIVE_LASTFM_API_SECRET").unwrap_or_default()
+    } else {
+        api_secret.trim().to_string()
+    };
+    if api_key.is_empty() || api_secret.is_empty() {
+        return Err(EngineError::InvalidInput(
+            "clé API Last.fm manquante : renseignez-la ou définissez \
+             TIDENATIVE_LASTFM_API_KEY / TIDENATIVE_LASTFM_API_SECRET"
+                .into(),
+        ));
+    }
+    Ok((api_key, api_secret))
 }
 
 fn replace_abort_handle(

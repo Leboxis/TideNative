@@ -34,6 +34,13 @@ pub struct LastFmStatus {
     pub enabled: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LastFmAuthChallenge {
+    pub token: String,
+    pub auth_url: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct ActiveTrackSession {
     pub track: TrackSummary,

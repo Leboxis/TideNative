@@ -36,7 +36,7 @@ export function MediaCard({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full flex-col text-left cursor-pointer focus-visible:outline-none"
+        className="flex w-full flex-col rounded-xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#33F3FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111116]"
       >
         <div className="relative mb-3 aspect-square w-full overflow-hidden rounded-xl">
           <CoverImage

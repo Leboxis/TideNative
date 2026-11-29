@@ -357,6 +357,14 @@ async getCredits(trackId: number) : Promise<Result<TrackCredits, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async getTrackArtists(trackId: number) : Promise<Result<ArtistSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_track_artists", { trackId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async updatePreferences(preferences: AppPreferences) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_preferences", { preferences }) };
@@ -389,9 +397,25 @@ async logout() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async connectLastfm(apiKey: string, apiSecret: string, username: string, password: string) : Promise<Result<LastFmStatus, string>> {
+async beginLastfmAuth(apiKey: string, apiSecret: string) : Promise<Result<LastFmAuthChallenge, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("connect_lastfm", { apiKey, apiSecret, username, password }) };
+    return { status: "ok", data: await TAURI_INVOKE("begin_lastfm_auth", { apiKey, apiSecret }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async completeLastfmAuth(apiKey: string, apiSecret: string, token: string) : Promise<Result<LastFmStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("complete_lastfm_auth", { apiKey, apiSecret, token }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openLastfmAuthPage(url: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_lastfm_auth_page", { url }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -686,6 +710,7 @@ export type ExploreHubData = { spotlight_albums: AlbumSummary[]; featured_playli
  */
 category_covers: Partial<{ [key in string]: string }> }
 export type HybridSearchResults = { seq: number; query: string; local_tracks: TrackSummary[]; remote: SearchResults }
+export type LastFmAuthChallenge = { token: string; auth_url: string }
 export type LastFmStatus = { connected: boolean; username: string | null; enabled: boolean }
 export type LibrarySyncPayload = { favorites: TrackSummary[]; favorite_ids: number[]; playlists: PlaylistSummary[]; playlist_folders: PlaylistFolder[]; favorite_albums: AlbumSummary[]; favorite_album_ids: number[]; favorite_artists: ArtistSummary[]; favorite_artist_ids: number[]; user_mixes: MixSummary[]; discover_tracks: TrackSummary[] }
 /**

@@ -1,6 +1,6 @@
 //! Client **Last.fm API 2.0** natif (scrobbling) : signature `api_sig`
-//! (MD5 RFC 1321 maison, zéro dépendance externe), session mobile et envoi
-//! « en cours de lecture » / scrobble.
+//! (MD5 RFC 1321 maison, zéro dépendance externe), autorisation navigateur
+//! (`auth.getToken` + `auth.getSession`) et envoi « en cours de lecture » / scrobble.
 
 use crate::{ApiError, Result};
 use serde::{Deserialize, Serialize};
@@ -44,19 +44,34 @@ pub fn build_api_sig(params: &[(&str, &str)], api_secret: &str) -> String {
     md5_hex(raw.as_bytes())
 }
 
-/// Ouvre une session Last.fm (`auth.getMobileSession`) à partir du compte.
-pub async fn authenticate_mobile(
+/// Demande un token d'autorisation (`auth.getToken`) pour le flux navigateur.
+/// L'utilisateur autorise ensuite l'application sur `last.fm/api/auth`, sans
+/// jamais saisir son mot de passe dans TideNative.
+pub async fn request_auth_token(
     http: &reqwest::Client,
     api_key: &str,
     api_secret: &str,
-    username: &str,
-    password: &str,
+) -> Result<String> {
+    let mut params: Vec<(&str, &str)> = vec![("method", "auth.getToken"), ("api_key", api_key)];
+    let signature = build_api_sig(&params, api_secret);
+    params.push(("api_sig", &signature));
+    params.push(("format", "json"));
+
+    let body = post_form(http, &params).await?;
+    parse_auth_token(&body)
+}
+
+/// Ouvre une session Last.fm à partir du token autorisé (`auth.getSession`).
+pub async fn authenticate_token(
+    http: &reqwest::Client,
+    api_key: &str,
+    api_secret: &str,
+    token: &str,
 ) -> Result<LastFmCredentials> {
     let mut params: Vec<(&str, &str)> = vec![
-        ("method", "auth.getMobileSession"),
-        ("username", username),
-        ("password", password),
+        ("method", "auth.getSession"),
         ("api_key", api_key),
+        ("token", token),
     ];
     let signature = build_api_sig(&params, api_secret);
     params.push(("api_sig", &signature));
@@ -148,7 +163,23 @@ async fn post_form(http: &reqwest::Client, params: &[(&str, &str)]) -> Result<St
     Ok(body)
 }
 
-/// Parse la réponse `auth.getMobileSession` (succès `session` ou erreur `error`/`message`).
+/// Parse la réponse `auth.getToken` (succès `token` ou erreur `error`/`message`).
+fn parse_auth_token(body: &str) -> Result<String> {
+    let value: Value = serde_json::from_str(body)
+        .map_err(|e| ApiError::Unexpected(format!("Last.fm : JSON invalide : {e}")))?;
+    if let Some(message) = lastfm_error_from_value(&value) {
+        return Err(ApiError::Unexpected(message));
+    }
+    value
+        .get("token")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| ApiError::Unexpected("Last.fm : token d'autorisation absent".into()))
+}
+
+/// Parse la réponse `auth.getSession` (succès `session` ou erreur `error`/`message`).
 fn parse_auth_session(api_key: &str, api_secret: &str, body: &str) -> Result<LastFmCredentials> {
     let value: Value = serde_json::from_str(body)
         .map_err(|e| ApiError::Unexpected(format!("Last.fm : JSON invalide : {e}")))?;
@@ -156,7 +187,7 @@ fn parse_auth_session(api_key: &str, api_secret: &str, body: &str) -> Result<Las
         return Err(ApiError::Unexpected(message));
     }
     let session = value.get("session").ok_or_else(|| {
-        ApiError::Unexpected("Last.fm : réponse auth.getMobileSession sans session".into())
+        ApiError::Unexpected("Last.fm : réponse auth.getSession sans session".into())
     })?;
     let session_key = session
         .get("key")
@@ -197,12 +228,10 @@ fn lastfm_error_from_value(value: &Value) -> Option<String> {
     if !value.is_object() {
         return None;
     }
-    let code = value
-        .get("error")
-        .and_then(|raw| {
-            raw.as_i64()
-                .or_else(|| raw.as_str().and_then(|text| text.parse::<i64>().ok()))
-        });
+    let code = value.get("error").and_then(|raw| {
+        raw.as_i64()
+            .or_else(|| raw.as_str().and_then(|text| text.parse::<i64>().ok()))
+    });
     let message = value
         .get("message")
         .and_then(Value::as_str)
@@ -225,15 +254,69 @@ pub fn md5_hex(input: &[u8]) -> String {
         15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
     ];
     const TABLE: [u32; 64] = [
-        0xd76a_a478, 0xe8c7_b756, 0x2420_70db, 0xc1bd_ceee, 0xf57c_0faf, 0x4787_c62a, 0xa830_4613,
-        0xfd46_9501, 0x6980_98d8, 0x8b44_f7af, 0xffff_5bb1, 0x895c_d7be, 0x6b90_1122, 0xfd98_7193,
-        0xa679_438e, 0x49b4_0821, 0xf61e_2562, 0xc040_b340, 0x265e_5a51, 0xe9b6_c7aa, 0xd62f_105d,
-        0x0244_1453, 0xd8a1_e681, 0xe7d3_fbc8, 0x21e1_cde6, 0xc337_07d6, 0xf4d5_0d87, 0x455a_14ed,
-        0xa9e3_e905, 0xfcef_a3f8, 0x676f_02d9, 0x8d2a_4c8a, 0xfffa_3942, 0x8771_f681, 0x6d9d_6122,
-        0xfde5_380c, 0xa4be_ea44, 0x4bde_cfa9, 0xf6bb_4b60, 0xbebf_bc70, 0x289b_7ec6, 0xeaa1_27fa,
-        0xd4ef_3085, 0x0488_1d05, 0xd9d4_d039, 0xe6db_99e5, 0x1fa2_7cf8, 0xc4ac_5665, 0xf429_2244,
-        0x432a_ff97, 0xab94_23a7, 0xfc93_a039, 0x655b_59c3, 0x8f0c_cc92, 0xffef_f47d, 0x8584_5dd1,
-        0x6fa8_7e4f, 0xfe2c_e6e0, 0xa301_4314, 0x4e08_11a1, 0xf753_7e82, 0xbd3a_f235, 0x2ad7_d2bb,
+        0xd76a_a478,
+        0xe8c7_b756,
+        0x2420_70db,
+        0xc1bd_ceee,
+        0xf57c_0faf,
+        0x4787_c62a,
+        0xa830_4613,
+        0xfd46_9501,
+        0x6980_98d8,
+        0x8b44_f7af,
+        0xffff_5bb1,
+        0x895c_d7be,
+        0x6b90_1122,
+        0xfd98_7193,
+        0xa679_438e,
+        0x49b4_0821,
+        0xf61e_2562,
+        0xc040_b340,
+        0x265e_5a51,
+        0xe9b6_c7aa,
+        0xd62f_105d,
+        0x0244_1453,
+        0xd8a1_e681,
+        0xe7d3_fbc8,
+        0x21e1_cde6,
+        0xc337_07d6,
+        0xf4d5_0d87,
+        0x455a_14ed,
+        0xa9e3_e905,
+        0xfcef_a3f8,
+        0x676f_02d9,
+        0x8d2a_4c8a,
+        0xfffa_3942,
+        0x8771_f681,
+        0x6d9d_6122,
+        0xfde5_380c,
+        0xa4be_ea44,
+        0x4bde_cfa9,
+        0xf6bb_4b60,
+        0xbebf_bc70,
+        0x289b_7ec6,
+        0xeaa1_27fa,
+        0xd4ef_3085,
+        0x0488_1d05,
+        0xd9d4_d039,
+        0xe6db_99e5,
+        0x1fa2_7cf8,
+        0xc4ac_5665,
+        0xf429_2244,
+        0x432a_ff97,
+        0xab94_23a7,
+        0xfc93_a039,
+        0x655b_59c3,
+        0x8f0c_cc92,
+        0xffef_f47d,
+        0x8584_5dd1,
+        0x6fa8_7e4f,
+        0xfe2c_e6e0,
+        0xa301_4314,
+        0x4e08_11a1,
+        0xf753_7e82,
+        0xbd3a_f235,
+        0x2ad7_d2bb,
         0xeb86_d391,
     ];
 
@@ -297,7 +380,10 @@ mod tests {
         assert_eq!(md5_hex(b""), "d41d8cd98f00b204e9800998ecf8427e");
         assert_eq!(md5_hex(b"a"), "0cc175b9c0f1b6a831c399e269772661");
         assert_eq!(md5_hex(b"abc"), "900150983cd24fb0d6963f7d28e17f72");
-        assert_eq!(md5_hex(b"message digest"), "f96b697d7cb7938d525a2f31aaf161d0");
+        assert_eq!(
+            md5_hex(b"message digest"),
+            "f96b697d7cb7938d525a2f31aaf161d0"
+        );
         assert_eq!(
             md5_hex(b"abcdefghijklmnopqrstuvwxyz"),
             "c3fcd3d76192e4007dfb496cca67e13b"
@@ -320,7 +406,11 @@ mod tests {
         let signature = build_api_sig(&params, "secret");
 
         assert_eq!(signature.len(), 32);
-        assert!(signature.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(
+            signature
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
         // Ordre alphabétique : api_key + artist + track, puis le secret.
         assert_eq!(
             signature,
@@ -338,7 +428,24 @@ mod tests {
     }
 
     #[test]
-    fn parses_mobile_session_success_payload() {
+    fn parses_auth_token_success_and_errors() {
+        assert_eq!(
+            parse_auth_token(r#"{"token":"tok_123"}"#).unwrap(),
+            "tok_123"
+        );
+        match parse_auth_token(r#"{"error":4,"message":"Invalid API key"}"#) {
+            Err(ApiError::Unexpected(message)) => {
+                assert!(message.contains("Last.fm 4"));
+                assert!(message.contains("Invalid API key"));
+            }
+            other => panic!("erreur Last.fm attendue, obtenu {other:?}"),
+        }
+        assert!(parse_auth_token(r#"{}"#).is_err());
+        assert!(parse_auth_token("pas du json").is_err());
+    }
+
+    #[test]
+    fn parses_auth_session_success_payload() {
         let body = json!({
             "session": {
                 "name": "Kedi",
@@ -360,7 +467,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_mobile_session_error_and_missing_fields() {
+    fn rejects_auth_session_error_and_missing_fields() {
         let error = json!({
             "error": 4,
             "message": "Authentication Failed: Invalid username or password"

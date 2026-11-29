@@ -14,6 +14,7 @@ pub use shell::{
 };
 pub use smtc::{SmtcCommand, SmtcController};
 pub use tray::{TrayCommand, TrayController, hide_window_to_tray, show_and_focus_window};
+pub use tray::tray_icon_rgba_from_ico;
 pub use webview_login::{WebTidalSession, WebViewLoginOutcome, run_tidal_web_login};
 
 #[derive(Debug, thiserror::Error)]

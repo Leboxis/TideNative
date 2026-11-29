@@ -81,7 +81,7 @@ export function CommandSearch() {
               <CommandGroup heading="Recherches récentes">
                 {recentSearches.map((item) => (
                   <CommandItem key={item} onSelect={() => setQuery(item)}>
-                    <Clock className="h-3.5 w-3.5 text-white/40" />
+                    <Clock className="h-3.5 w-3.5 text-white/55" />
                     <span>{item}</span>
                   </CommandItem>
                 ))}
@@ -124,7 +124,7 @@ export function CommandSearch() {
                         <CoverImage coverId={track.cover_id} alt={track.title} size={80} className="h-8 w-8" rounded="md" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-white">{track.title}</p>
-                          <p className="truncate text-xs text-white/45">{track.artist_name}</p>
+                          <p className="truncate text-xs text-white/55">{track.artist_name}</p>
                         </div>
                       </CommandItem>
                     ))}
@@ -143,7 +143,7 @@ export function CommandSearch() {
                         <CoverImage coverId={track.cover_id} alt={track.title} size={80} className="h-8 w-8" rounded="md" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-white">{track.title}</p>
-                          <p className="truncate text-xs text-white/45">
+                          <p className="truncate text-xs text-white/55">
                             {track.artist_name} • {track.album_title}
                           </p>
                         </div>
@@ -165,7 +165,7 @@ export function CommandSearch() {
                         <CoverImage coverId={album.cover_id} alt={album.title} size={80} className="h-8 w-8" rounded="md" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-white">{album.title}</p>
-                          <p className="truncate text-xs text-white/45">{album.artist_name}</p>
+                          <p className="truncate text-xs text-white/55">{album.artist_name}</p>
                         </div>
                         <Disc3 className="h-3.5 w-3.5 text-white/30" />
                       </CommandItem>

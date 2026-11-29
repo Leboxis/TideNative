@@ -246,7 +246,7 @@ export function QueuePanel() {
                   À suivre
                 </p>
                 {rows.length > 1 && (
-                  <span className="text-[10px] text-white/40">Glisser pour réordonner</span>
+                  <span className="text-[10px] text-white/55">Glisser pour réordonner</span>
                 )}
               </div>
 
@@ -289,7 +289,7 @@ export function QueuePanel() {
                         }}
                         className="group flex items-center gap-2 rounded-xl bg-white/[0.03] px-2 py-1.5 hover:bg-white/[0.07] border border-transparent hover:border-white/10 cursor-grab active:cursor-grabbing"
                       >
-                        <GripVertical className="h-3.5 w-3.5 text-white/35 group-hover:text-white/65 shrink-0" />
+                        <GripVertical className="h-3.5 w-3.5 text-white/55 group-hover:text-white/65 shrink-0" />
                         <CoverImage
                           coverId={track.cover_id}
                           alt={track.title}
@@ -354,7 +354,7 @@ export function QueuePanel() {
             <div className="flex items-center gap-2.5 min-w-0">
               <InfinityIcon
                 className={`h-4 w-4 shrink-0 ${
-                  autoplayEnabled ? "text-[#33F3FF]" : "text-white/45"
+                  autoplayEnabled ? "text-[#33F3FF]" : "text-white/55"
                 }`}
               />
               <div className="min-w-0">

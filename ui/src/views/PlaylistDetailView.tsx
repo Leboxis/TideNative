@@ -80,6 +80,8 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletingPlaylist, setDeletingPlaylist] = useState(false);
 
   const [reorderMode, setReorderMode] = useState(false);
   const [reorderRows, setReorderRows] = useState<ReorderRow[]>([]);
@@ -221,8 +223,12 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
   };
 
   const handleDeletePlaylist = async () => {
+    if (deletingPlaylist) return;
+    setDeletingPlaylist(true);
     const res = await commands.deletePlaylist(playlistUuid);
+    setDeletingPlaylist(false);
     if (res.status === "ok") {
+      setDeleteOpen(false);
       removePlaylistLocal(playlistUuid);
       toast.success("Playlist supprimée");
       navigate({ name: "collection", initialTab: "playlists" });
@@ -245,12 +251,12 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
           rounded="2xl"
         />
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-widest text-white/45">Playlist</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-white/55">Playlist</p>
           <h1 className="text-3xl font-bold tracking-tight text-white">{data.playlist.title}</h1>
           {data.playlist.description && (
             <p className="text-xs text-white/55 max-w-2xl">{data.playlist.description}</p>
           )}
-          <p className="text-xs text-white/45 tabular-nums">
+          <p className="text-xs text-white/55 tabular-nums">
             {data.playlist.creator ? `${data.playlist.creator} • ` : ""}
             {data.tracks.length} titres
           </p>
@@ -333,7 +339,7 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
             <Button
               variant="destructive"
               size="sm"
-              onClick={() => void handleDeletePlaylist()}
+              onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className="h-3.5 w-3.5" />
               Supprimer
@@ -373,7 +379,7 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
                   className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 hover:border-white/15 cursor-grab active:cursor-grabbing"
                 >
                   <GripVertical className="h-4 w-4 text-white/30 shrink-0" />
-                  <span className="w-6 text-center text-xs text-white/40 tabular-nums">
+                  <span className="w-6 text-center text-xs text-white/55 tabular-nums">
                     {idx + 1}
                   </span>
                   <CoverImage
@@ -387,7 +393,7 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
                     <p className="truncate text-sm font-medium text-white">{row.track.title}</p>
                     <p className="truncate text-xs text-white/50">{row.track.artist_name}</p>
                   </div>
-                  <span className="text-xs text-white/40 tabular-nums">
+                  <span className="text-xs text-white/55 tabular-nums">
                     {formatSecs(row.track.duration_secs)}
                   </span>
                   <div className="flex items-center gap-1">
@@ -459,6 +465,34 @@ export function PlaylistDetailView({ playlistUuid }: PlaylistDetailViewProps) {
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Supprimer cette playlist ?</DialogTitle>
+            <DialogDescription>
+              « {data.playlist.title} » sera supprimée définitivement de votre compte TIDAL.
+              Cette action est irréversible.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="ghost"
+              onClick={() => setDeleteOpen(false)}
+              disabled={deletingPlaylist}
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleDeletePlaylist()}
+              disabled={deletingPlaylist}
+            >
+              {deletingPlaylist ? "Suppression…" : "Supprimer définitivement"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

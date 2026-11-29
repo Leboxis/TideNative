@@ -15,6 +15,7 @@ use tidal_platform_win::{
     TrayCommand, TrayController, apply_windows11_styling, hide_window_to_tray,
     show_and_focus_window,
 };
+use tidal_platform_win::tray_icon_rgba_from_ico;
 use tokio::sync::mpsc;
 
 #[derive(Debug, Clone, serde::Serialize, specta::Type, tauri_specta::Event)]
@@ -84,11 +85,14 @@ pub fn build_specta() -> SpectaBuilder<tauri::Wry> {
             commands::catalog::get_mix_tracks,
             commands::catalog::get_lyrics,
             commands::catalog::get_credits,
+            commands::catalog::get_track_artists,
             commands::settings::update_preferences,
             commands::settings::refresh_devices,
             commands::settings::open_tidal_login,
             commands::settings::logout,
-            commands::settings::connect_lastfm,
+            commands::settings::begin_lastfm_auth,
+            commands::settings::complete_lastfm_auth,
+            commands::settings::open_lastfm_auth_page,
             commands::settings::disconnect_lastfm,
             commands::settings::get_activity_stats,
             commands::settings::clear_activity_history,
@@ -109,41 +113,10 @@ pub fn build_specta() -> SpectaBuilder<tauri::Wry> {
         .events(collect_events![EngineEventNotice, updater::UpdateProgressNotice])
 }
 
+const TRAY_ICON_ICO: &[u8] = include_bytes!("../../installer/TideNative.ico");
+
 fn build_tray_icon_rgba() -> (Vec<u8>, u32, u32) {
-    let size: u32 = 32;
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let diamonds: [(f32, f32, f32); 4] = [
-        (8.0, 12.0, 4.5),
-        (16.0, 12.0, 4.5),
-        (24.0, 12.0, 4.5),
-        (16.0, 20.0, 4.5),
-    ];
-    for y in 0..size {
-        for x in 0..size {
-            let fx = x as f32 + 0.5;
-            let fy = y as f32 + 0.5;
-            let idx = ((y * size + x) * 4) as usize;
-            let in_diamond = diamonds
-                .iter()
-                .any(|&(cx, cy, r)| (fx - cx).abs() + (fy - cy).abs() <= r);
-            if in_diamond {
-                rgba[idx] = 0x33;
-                rgba[idx + 1] = 0xF3;
-                rgba[idx + 2] = 0xFF;
-                rgba[idx + 3] = 0xFF;
-            } else {
-                let dx = (fx - 16.0).abs();
-                let dy = (fy - 16.0).abs();
-                if dx <= 15.0 && dy <= 15.0 && (dx + dy <= 25.0) {
-                    rgba[idx] = 0x0A;
-                    rgba[idx + 1] = 0x0B;
-                    rgba[idx + 2] = 0x0F;
-                    rgba[idx + 3] = 0xFF;
-                }
-            }
-        }
-    }
-    (rgba, size, size)
+    tray_icon_rgba_from_ico(TRAY_ICON_ICO, 32).expect("icône de notification TideNative (32x32)")
 }
 
 fn spawn_tray_and_event_bridge(

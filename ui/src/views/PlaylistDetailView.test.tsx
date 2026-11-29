@@ -98,6 +98,29 @@ describe("PlaylistDetailView, ImportPlaylistDialog & QueuePanel Autoplay", () =>
     updateSpy.mockRestore();
   });
 
+  it("asks for confirmation before deleting a playlist", async () => {
+    const getSpy = vi
+      .spyOn(commands, "getPlaylistTracks")
+      .mockResolvedValue({ status: "ok", data: SAMPLE_PLAYLIST });
+    const deleteSpy = vi
+      .spyOn(commands, "deletePlaylist")
+      .mockResolvedValue({ status: "ok", data: null });
+
+    render(<PlaylistDetailView playlistUuid="pl-uuid-1" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^supprimer$/i }));
+
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: /supprimer cette playlist/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /supprimer définitivement/i }));
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith("pl-uuid-1"));
+
+    getSpy.mockRestore();
+    deleteSpy.mockRestore();
+  });
+
   it("reorders tracks in reorder mode via movePlaylistTrack", async () => {
     const getSpy = vi
       .spyOn(commands, "getPlaylistTracks")

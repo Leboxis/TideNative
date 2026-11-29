@@ -93,13 +93,13 @@ export function ExploreView({ initialQuery = "" }: ExploreViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Explorer</h1>
-          <p className="text-xs text-white/45 mt-0.5">
+          <p className="text-xs text-white/55 mt-0.5">
             Catalogue TIDAL et recherche hybride instantanée
           </p>
         </div>
 
         <div className="relative w-56 focus-within:w-72 transition-all duration-300 ease-out">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-white/40" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-white/55" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -111,7 +111,7 @@ export function ExploreView({ initialQuery = "" }: ExploreViewProps) {
               type="button"
               aria-label="Effacer la recherche"
               onClick={() => setQuery("")}
-              className="absolute right-2.5 top-2.5 text-white/40 hover:text-white cursor-pointer"
+              className="absolute right-2.5 top-2.5 text-white/55 hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -361,7 +361,7 @@ function TopHitBanner({
 
   return (
     <section className="space-y-2.5">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-white/45">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-white/55">
         Meilleur résultat
       </h2>
       <div className="card-oled flex flex-wrap items-center gap-5 rounded-2xl p-4 border-white/12">

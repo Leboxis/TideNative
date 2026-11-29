@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "@/bindings";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { telemetryRuntime } from "@/lib/telemetry";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { usePlaybackStore } from "@/stores/playbackStore";
@@ -71,6 +72,26 @@ describe("NowPlayingView controls & Up Next tab", () => {
       queueIndex: 0,
       durationMs: 337_000,
     });
+  });
+
+  it("moves keyboard focus into the modal when it opens", async () => {
+    const lyricsSpy = vi.spyOn(commands, "getLyrics").mockResolvedValue({
+      status: "ok",
+      data: { track_id: 1, synced_lines: [], plain_text: null, provider: null },
+    });
+    const creditsSpy = vi.spyOn(commands, "getCredits").mockResolvedValue({
+      status: "ok",
+      data: { track_id: 1, groups: [] },
+    });
+
+    render(<NowPlayingView />);
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Réduire" })),
+    );
+
+    lyricsSpy.mockRestore();
+    creditsSpy.mockRestore();
   });
 
   it("dispatches shuffle, repeat, favorite, artist navigation, and Up Next queue playback", async () => {
@@ -161,5 +182,72 @@ describe("NowPlayingView controls & Up Next tab", () => {
 
     lyricsSpy.mockRestore();
     creditsSpy.mockRestore();
+  });
+
+  it("renders up to 4 vertical artist profile circles to the left of the cover and shows Quitter tooltip on Réduire", async () => {
+    const multiArtistTrack = {
+      ...track1,
+      id: 999,
+      title: "Timeless",
+      artist_name: "The Weeknd, Playboi Carti",
+    };
+    usePlaybackStore.setState({
+      currentTrack: multiArtistTrack,
+      queue: [multiArtistTrack],
+      queueIndex: 0,
+    });
+
+    const lyricsSpy = vi.spyOn(commands, "getLyrics").mockResolvedValue({
+      status: "ok",
+      data: { track_id: 999, synced_lines: [], plain_text: null, provider: null },
+    });
+    const creditsSpy = vi.spyOn(commands, "getCredits").mockResolvedValue({
+      status: "ok",
+      data: { track_id: 999, groups: [] },
+    });
+    const artistsSpy = vi.spyOn(commands, "getTrackArtists").mockResolvedValue({
+      status: "ok",
+      data: [
+        { id: 101, name: "The Weeknd", picture_id: "pic-weeknd" },
+        { id: 102, name: "Playboi Carti", picture_id: "pic-carti" },
+        { id: 103, name: "Artist 3", picture_id: "pic-3" },
+        { id: 104, name: "Artist 4", picture_id: "pic-4" },
+        { id: 105, name: "Artist 5", picture_id: "pic-5" },
+      ],
+    });
+
+    render(
+      <TooltipProvider delayDuration={0}>
+        <NowPlayingView />
+      </TooltipProvider>,
+    );
+
+    const container = await screen.findByLabelText("Artistes du titre");
+    expect(container.className).toContain("flex-col");
+    expect(container.className).toContain("right-full");
+
+    const artistButtons = container.querySelectorAll("button");
+    expect(artistButtons).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: "Ouvrir la page de Artist 5" })).toBeNull();
+
+    const cartiBtn = screen.getByRole("button", { name: "Ouvrir la page de Playboi Carti" });
+    expect(cartiBtn.querySelector("img")?.getAttribute("src")).toContain("pic-carti");
+
+    const reduceBtn = screen.getByRole("button", { name: "Réduire" });
+    fireEvent.focus(reduceBtn);
+    await waitFor(() => {
+      const tooltip = screen.getByRole("tooltip");
+      expect(tooltip).toHaveTextContent("Quitter");
+      expect(tooltip).toHaveTextContent("Échap");
+      expect(tooltip).not.toHaveTextContent("plein écran");
+    });
+
+    fireEvent.click(cartiBtn);
+    expect(useUiStore.getState().nowPlayingOpen).toBe(false);
+    expect(useUiStore.getState().route).toEqual({ name: "artist", artistId: 102 });
+
+    lyricsSpy.mockRestore();
+    creditsSpy.mockRestore();
+    artistsSpy.mockRestore();
   });
 });

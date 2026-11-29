@@ -19,8 +19,10 @@ import {
 } from "lucide-react";
 import { AnimatePresence, Reorder, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
+  type ArtistSummary,
   type LyricsLine,
   type TrackCredits,
   type TrackLyrics,
@@ -40,6 +42,9 @@ import { formatSecs, hasDolbyAudio } from "@/lib/utils";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { usePlaybackStore } from "@/stores/playbackStore";
 import { useUiStore } from "@/stores/uiStore";
+
+const MAX_ARTIST_CIRCLES = 4;
+const trackArtistsCache = new Map<number, ArtistSummary[]>();
 
 export function activeLyricsIndex(lines: LyricsLine[], positionMs: number): number {
   if (lines.length === 0) return -1;
@@ -75,6 +80,7 @@ export function NowPlayingView() {
 
   const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
   const [credits, setCredits] = useState<TrackCredits | null>(null);
+  const [trackArtists, setTrackArtists] = useState<ArtistSummary[]>([]);
   const [activeLineIdx, setActiveLineIdx] = useState(-1);
   const [lyricsAutoScrollPaused, setLyricsAutoScrollPaused] = useState(false);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
@@ -157,6 +163,24 @@ export function NowPlayingView() {
         if (creditsRes.status === "ok") setCredits(creditsRes.data);
       },
     );
+
+    const cachedArtists = trackArtistsCache.get(trackId);
+    if (cachedArtists) {
+      setTrackArtists(cachedArtists);
+    } else {
+      setTrackArtists([]);
+      void commands
+        .getTrackArtists(trackId)
+        .then((res) => {
+          if (!alive || res.status !== "ok") return;
+          const capped = res.data.slice(0, MAX_ARTIST_CIRCLES);
+          if (capped.length > 0) {
+            trackArtistsCache.set(trackId, capped);
+          }
+          setTrackArtists(capped);
+        })
+        .catch(() => {});
+    }
     return () => {
       alive = false;
     };
@@ -184,6 +208,58 @@ export function NowPlayingView() {
   }, [activeLineIdx, lyricsAutoScrollPaused, scrollToActiveLine]);
 
   const isPlaying = playbackState === "Playing";
+
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const dialogOpen = open && currentTrack !== null;
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    restoreFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const appRoot = document.getElementById("root");
+    appRoot?.setAttribute("inert", "");
+    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 0);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusables = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) => el.getClientRects().length > 0 && el.getAttribute("aria-hidden") !== "true",
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", onKeyDown, true);
+      appRoot?.removeAttribute("inert");
+      const previous = restoreFocusRef.current;
+      if (previous && document.contains(previous)) {
+        previous.focus();
+      }
+    };
+  }, [dialogOpen]);
 
   const upcomingStart = queueIndex !== null ? queueIndex + 1 : 0;
   const upcomingTracks = useMemo(() => queue.slice(upcomingStart), [queue, upcomingStart]);
@@ -229,10 +305,11 @@ export function NowPlayingView() {
     navigate({ name: "album", albumId: currentTrack.album_id });
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      {open && currentTrack ? (
+      {dialogOpen ? (
         <motion.div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="En cours de lecture"
@@ -250,8 +327,9 @@ export function NowPlayingView() {
             className="relative z-10 flex items-center justify-between px-8 py-5 select-none"
           >
             <div className="flex items-center gap-2">
-              <ActionTooltip label="Quitter le plein écran" shortcut="Échap" side="bottom">
+              <ActionTooltip label="Quitter" shortcut="Échap" side="bottom">
                 <button
+                  ref={closeButtonRef}
                   type="button"
                   onClick={() => setOpen(false)}
                   className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-white/80 hover:bg-white/12 hover:text-white transition-colors cursor-pointer"
@@ -278,6 +356,34 @@ export function NowPlayingView() {
             {/* Left: Cover + Orb + Transport */}
             <div className="flex flex-col items-center justify-center gap-5">
               <div className="relative">
+                {trackArtists.length > 0 ? (
+                  <div
+                    aria-label="Artistes du titre"
+                    className="absolute right-full top-1/2 mr-4 flex -translate-y-1/2 flex-col items-center gap-2.5"
+                  >
+                    {trackArtists.slice(0, MAX_ARTIST_CIRCLES).map((artist) => (
+                      <ActionTooltip key={artist.id} label={artist.name} side="left">
+                        <button
+                          type="button"
+                          aria-label={`Ouvrir la page de ${artist.name}`}
+                          onClick={() => {
+                            setOpen(false);
+                            navigate({ name: "artist", artistId: artist.id });
+                          }}
+                          className="h-12 w-12 overflow-hidden rounded-full border border-white/15 bg-[#0a0b0f]/80 shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition-[transform,border-color] duration-150 ease-out hover:scale-105 hover:border-white/40 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#33F3FF]/80 cursor-pointer"
+                        >
+                          <CoverImage
+                            coverId={artist.picture_id}
+                            alt={artist.name}
+                            size={160}
+                            className="h-full w-full"
+                            rounded="full"
+                          />
+                        </button>
+                      </ActionTooltip>
+                    ))}
+                  </div>
+                ) : null}
                 <CoverImage
                   coverId={currentTrack.cover_id}
                   alt={currentTrack.title}
@@ -491,7 +597,7 @@ export function NowPlayingView() {
                               className={`block w-full text-left text-2xl font-semibold leading-snug transition-[opacity,transform,color] duration-200 cursor-pointer ${
                                 active
                                   ? "text-white opacity-100 translate-x-1"
-                                  : "text-white/35 opacity-60 hover:opacity-85"
+                                  : "text-white/55 opacity-60 hover:opacity-85"
                               }`}
                             >
                               {line.text}
@@ -619,7 +725,7 @@ export function NowPlayingView() {
                                 }}
                                 className="group flex items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-white/[0.05] border border-transparent hover:border-white/10 transition-colors cursor-grab active:cursor-grabbing"
                               >
-                                <GripVertical className="h-3.5 w-3.5 text-white/35 group-hover:text-white/65 shrink-0" />
+                                <GripVertical className="h-3.5 w-3.5 text-white/55 group-hover:text-white/65 shrink-0" />
                                 <button
                                   type="button"
                                   onClick={() => void commands.playQueueIndex(absIdx)}
@@ -685,6 +791,7 @@ export function NowPlayingView() {
           </div>
         </motion.div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

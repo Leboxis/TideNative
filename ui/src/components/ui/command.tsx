@@ -23,11 +23,11 @@ export const CommandInput = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
   <div className="flex items-center border-b border-white/10 px-4">
-    <Search className="mr-3 h-4 w-4 shrink-0 text-white/45" />
+    <Search className="mr-3 h-4 w-4 shrink-0 text-white/55" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        "flex h-12 w-full bg-transparent py-3 text-sm text-white placeholder:text-white/35 outline-none",
+        "flex h-12 w-full bg-transparent py-3 text-sm text-white placeholder:text-white/55 outline-none",
         className,
       )}
       {...props}
@@ -54,7 +54,7 @@ export const CommandEmpty = React.forwardRef<
 >((props, ref) => (
   <CommandPrimitive.Empty
     ref={ref}
-    className="py-10 text-center text-xs text-white/45"
+    className="py-10 text-center text-xs text-white/55"
     {...props}
   />
 ));
@@ -67,7 +67,7 @@ export const CommandGroup = React.forwardRef<
   <CommandPrimitive.Group
     ref={ref}
     className={cn(
-      "overflow-hidden p-1 text-white [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-white/40",
+      "overflow-hidden p-1 text-white [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-white/55",
       className,
     )}
     {...props}

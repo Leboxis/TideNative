@@ -39,6 +39,62 @@ const MENU_NEXT: u32 = 1004;
 #[cfg(windows)]
 const MENU_QUIT: u32 = 1005;
 
+/// Extrait une image RGBA de `size x size` depuis une entrée ICO 32 bpp non
+/// compressée. L'icône de notification utilise ainsi exactement le même
+/// visuel que l'icône principale de l'application.
+pub fn tray_icon_rgba_from_ico(ico: &[u8], size: u32) -> Option<(Vec<u8>, u32, u32)> {
+    let size = size as usize;
+    let count = u16::from_le_bytes(ico.get(4..6)?.try_into().ok()?) as usize;
+
+    let entry = (0..count)
+        .map(|index| ico.get(6 + index * 16..6 + (index + 1) * 16))
+        .flatten()
+        .find(|entry| {
+            let width = if entry[0] == 0 {
+                256
+            } else {
+                entry[0] as usize
+            };
+            let bit_count = u16::from_le_bytes([entry[6], entry[7]]);
+            width == size && entry[1] as usize == size && bit_count == 32
+        })?;
+
+    let image_offset = u32::from_le_bytes(entry[12..16].try_into().ok()?) as usize;
+    let dib = ico.get(image_offset..)?;
+    let dib_header_size = u32::from_le_bytes(dib.get(0..4)?.try_into().ok()?) as usize;
+    if dib_header_size < 40 {
+        return None;
+    }
+    let width = i32::from_le_bytes(dib.get(4..8)?.try_into().ok()?);
+    let height = i32::from_le_bytes(dib.get(8..12)?.try_into().ok()?);
+    let bit_count = u16::from_le_bytes(dib.get(14..16)?.try_into().ok()?);
+    let compression = u32::from_le_bytes(dib.get(16..20)?.try_into().ok()?);
+    let color_height = height.unsigned_abs() / 2;
+    if width as usize != size
+        || color_height as usize != size
+        || (bit_count, compression) != (32, 0)
+    {
+        return None;
+    }
+
+    let stride = ((width as usize * bit_count as usize + 31) / 32) * 4;
+    let color_start = image_offset + dib_header_size;
+    let color_bytes = ico.get(color_start..color_start + color_height as usize * stride)?;
+    let mut rgba = vec![0u8; size * size * 4];
+    for y in 0..size {
+        let source_row = (size - 1 - y) * stride;
+        for x in 0..size {
+            let pixel = color_bytes.get(source_row + x * 4..source_row + x * 4 + 4)?;
+            let target = (y * size + x) * 4;
+            rgba[target] = pixel[2];
+            rgba[target + 1] = pixel[1];
+            rgba[target + 2] = pixel[0];
+            rgba[target + 3] = pixel[3];
+        }
+    }
+    Some((rgba, size as u32, size as u32))
+}
+
 // ---------------------------------------------------------------------------
 // Implémentation Windows
 // ---------------------------------------------------------------------------
@@ -557,6 +613,32 @@ mod tests {
     fn null_hwnd_helpers_are_safe_no_ops() {
         show_and_focus_window(0);
         hide_window_to_tray(0);
+    }
+
+    #[test]
+    fn tray_icon_rgba_comes_from_application_ico() {
+        let ico = include_bytes!("../../../installer/TideNative.ico");
+        let (rgba, width, height) = tray_icon_rgba_from_ico(ico, 32).expect("icône 32x32");
+        assert_eq!((width, height), (32, 32));
+        assert_eq!(rgba.len(), 32 * 32 * 4);
+
+        let pixel = |x: usize, y: usize| {
+            let offset = (y * 32 + x) * 4;
+            [
+                rgba[offset],
+                rgba[offset + 1],
+                rgba[offset + 2],
+                rgba[offset + 3],
+            ]
+        };
+        assert_eq!(pixel(0, 0), [0, 0, 0, 0]);
+        assert_eq!(pixel(16, 16), [255, 255, 255, 255]);
+        assert_eq!(pixel(23, 9), [222, 14, 1, 255]);
+        assert!(!rgba.chunks_exact(4).any(|p| p == [0x33, 0xF3, 0xFF, 0xFF]));
+
+        assert!(tray_icon_rgba_from_ico(ico, 16).is_some());
+        assert!(tray_icon_rgba_from_ico(ico, 64).is_some());
+        assert!(tray_icon_rgba_from_ico(&ico[..32], 32).is_none());
     }
 
     #[test]

@@ -209,7 +209,7 @@ export function FavoritesView() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">Favoris</h1>
-            <p className="text-xs text-white/45 mt-0.5 tabular-nums">
+            <p className="text-xs text-white/55 mt-0.5 tabular-nums">
               {displayedFavorites.length} titre{displayedFavorites.length > 1 ? "s" : ""} aimé
               {displayedFavorites.length > 1 ? "s" : ""}
               {totalSecs > 0 ? ` • ${formatSecs(totalSecs)}` : ""}
@@ -219,7 +219,7 @@ export function FavoritesView() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-44 focus-within:w-60 transition-all duration-300 ease-out">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/35" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/55" />
             <Input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
@@ -231,7 +231,7 @@ export function FavoritesView() {
                 type="button"
                 aria-label="Effacer le filtre"
                 onClick={() => setFilter("")}
-                className="absolute right-2.5 top-2 text-white/40 hover:text-white cursor-pointer"
+                className="absolute right-2.5 top-2 text-white/55 hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

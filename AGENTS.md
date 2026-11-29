@@ -52,3 +52,27 @@ Pour tout travail sur l'API, l'authentification, le streaming, les vues **Écout
 - Style visuel natif TIDAL : fonds sombres profonds (`#040406`), miniatures/pochettes réelles systématiques via `tidal-cover://`, badges qualité officiels (`MAX` `#FFD432`, `HIGH` `#33F3FF`, `LOW` `#A8A8B3`, `Bit-Perfect` `#30D158`).
 - Lecture & seek à faible latence : préchargement parallèle (`init.mp4` + 1er segment en parallèle), cache des segments DASH et des `PlaybackInfo`, requêtes HTTP `Range` à la demande pour le seek sur les flux BTS/Direct, annulation immédiate des chargements obsolètes.
 - Packaging Windows : `powershell -NoProfile -File installer/Build-Release-Dist.ps1` (exécute `pnpm --dir ui build`, `cargo build --release -p tidenative-tauri --bin TideNative`, et empaquette `TideNative.exe` + `WebView2Loader.dll`).
+
+## Release & mise à jour automatique (procédure agent)
+
+L'updater Velopack ne détecte que les versions **strictement supérieures** au `sq.version` installé, publiées comme release GitHub **stable** (ni draft, ni prerelease) contenant l'asset `releases.win.json`. Reconstruire la même version ne crée jamais de mise à jour.
+
+Quand l'utilisateur demande une release ou une mise à jour, exécuter la procédure complète sans redemander les étapes :
+
+1. **Bump la version** dans `app-tauri/tauri.conf.json` (source lue par le script de build), `app-tauri/Cargo.toml` et `ui/package.json` (ex. `0.2.0`).
+2. **Construire et packager** :
+   ```powershell
+   powershell -NoProfile -File installer/Build-Release-Dist.ps1 -Version 0.2.0
+   ```
+3. **Vérifier le feed généré** : `dist/velopack-releases/releases.win.json` doit contenir la nouvelle `Version`, un asset `Type:"Full"` et le `FileName` `TideNative-<version>-full.nupkg`. Vérifier aussi la présence du `.nupkg`, du Setup et du Portable.
+4. **Publier une release stable** avec **tous** les fichiers de `dist/velopack-releases` — surtout `releases.win.json`, `assets.win.json`, `RELEASES`, le `.nupkg`, le Setup et le Portable :
+   ```powershell
+   gh release create v0.2.0 "dist/velopack-releases/*" --title "TideNative v0.2.0" --notes "…"
+   ```
+   Ne jamais publier en draft/prerelease : l'updater les ignore. Sans `releases.win.json`, la release est sautée.
+5. **Vérifier la détection** : l'app 0.1.0 installée doit renvoyer `update_available:true` / `available_version:"0.2.0"` via `get_app_update_status` / `check_for_updates`, ou dans **Paramètres → Rechercher une mise à jour**. Le contrôle de démarrage est silencieux quand l'app est à jour ou en cas d'erreur réseau.
+6. **Smoke test** : installer le Setup 0.2.0 sur une machine/VM, vérifier `sq.version`, puis relancer l'ancienne version et confirmer la proposition de mise à jour.
+
+Règles : canal `win` (feed `releases.win.json`) ; version semver strictement supérieure ; l'updater ne compare ni dates ni hashs ; `TIDENATIVE_UPDATE_URL` remplace GitHub et doit pointer vers un dossier contenant `releases.win.json` ; ne pas installer le Setup sur la machine de dev sans accord explicite. Le build n'est pas signé (`vpk` : « No signing parameters provided ») : SmartScreen peut afficher un avertissement au premier lancement.
+
+**Repack de la même version** : `vpk pack` n'est pas idempotent et refuse une version déjà présente dans `dist/velopack-releases` (« There is a release in channel win which is equal or greater… »). Pour reconstruire la même version, déplacer/archiver `dist/velopack-releases`, recréer un dossier propre en conservant le `TideNative-<version-installée>-full.nupkg` (pour le delta), puis relancer le script ; sinon incrémenter la version.

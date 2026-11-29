@@ -149,7 +149,7 @@ export function CollectionView({ initialTab = "playlists" }: CollectionViewProps
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Collection</h1>
-          <p className="text-xs text-white/45 mt-0.5 tabular-nums">
+          <p className="text-xs text-white/55 mt-0.5 tabular-nums">
             {playlists.length} playlists • {favoriteAlbums.length} albums •{" "}
             {favoriteArtists.length} artistes
           </p>
@@ -189,7 +189,7 @@ export function CollectionView({ initialTab = "playlists" }: CollectionViewProps
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-44 focus-within:w-60 transition-all duration-300 ease-out">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/35" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/55" />
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -201,7 +201,7 @@ export function CollectionView({ initialTab = "playlists" }: CollectionViewProps
                   type="button"
                   aria-label="Effacer le filtre"
                   onClick={() => setFilter("")}
-                  className="absolute right-2.5 top-2 text-white/40 hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-2 text-white/55 hover:text-white cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -287,7 +287,7 @@ export function CollectionView({ initialTab = "playlists" }: CollectionViewProps
 
         <TabsContent value="artists" className="flex-1 overflow-y-auto">
           {visibleArtists.length === 0 ? (
-            <p className="py-12 text-center text-sm text-white/45">
+            <p className="py-12 text-center text-sm text-white/55">
               {filter.trim()
                 ? "Aucun artiste ne correspond à votre filtre."
                 : "Aucun artiste suivi dans votre bibliothèque."}

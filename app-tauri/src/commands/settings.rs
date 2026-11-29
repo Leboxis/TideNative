@@ -1,10 +1,10 @@
 use crate::AppState;
 use crate::login_window;
 use tauri::State;
-use tidal_app_engine::activity::{ActivityPeriod, LastFmStatus};
 use tidal_app_engine::BootstrapState;
+use tidal_app_engine::activity::{ActivityPeriod, LastFmAuthChallenge, LastFmStatus};
 use tidal_core::{AppPreferences, AudioDeviceDescriptor, ListeningActivityStats};
-use tidal_platform_win::open_folder_in_explorer;
+use tidal_platform_win::{open_folder_in_explorer, open_url_in_browser};
 
 #[tauri::command]
 #[specta::specta]
@@ -33,7 +33,9 @@ pub async fn refresh_devices(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn open_tidal_login(state: State<'_, AppState>) -> Result<Option<BootstrapState>, String> {
+pub async fn open_tidal_login(
+    state: State<'_, AppState>,
+) -> Result<Option<BootstrapState>, String> {
     let maybe_session = login_window::run_isolated_tidal_login().await?;
     match maybe_session {
         Some(session) => {
@@ -56,18 +58,45 @@ pub async fn logout(state: State<'_, AppState>) -> Result<(), String> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn connect_lastfm(
+pub async fn begin_lastfm_auth(
     api_key: String,
     api_secret: String,
-    username: String,
-    password: String,
+    state: State<'_, AppState>,
+) -> Result<LastFmAuthChallenge, String> {
+    state
+        .engine
+        .begin_lastfm_auth(api_key, api_secret)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn complete_lastfm_auth(
+    api_key: String,
+    api_secret: String,
+    token: String,
     state: State<'_, AppState>,
 ) -> Result<LastFmStatus, String> {
     state
         .engine
-        .connect_lastfm(api_key, api_secret, username, password)
+        .complete_lastfm_auth(api_key, api_secret, token)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn open_lastfm_auth_page(url: String) -> Result<(), String> {
+    let parsed = reqwest::Url::parse(url.trim())
+        .map_err(|_| "URL d'autorisation Last.fm invalide".to_string())?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some("www.last.fm")
+        || !parsed.path().starts_with("/api/auth/")
+    {
+        return Err("URL d'autorisation Last.fm invalide".into());
+    }
+    open_url_in_browser(parsed.as_str()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

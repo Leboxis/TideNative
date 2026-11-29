@@ -2,8 +2,8 @@ use crate::AppState;
 use tauri::State;
 use tidal_app_engine::{AlbumDetailData, HybridSearchResults};
 use tidal_core::{
-    ArtistDetailData, ExploreHubData, SearchResults, SearchSuggestions, TrackCredits, TrackLyrics,
-    TrackSummary,
+    ArtistDetailData, ArtistSummary, ExploreHubData, SearchResults, SearchSuggestions, TrackCredits,
+    TrackLyrics, TrackSummary,
 };
 
 #[tauri::command]
@@ -110,6 +110,19 @@ pub async fn get_credits(track_id: u64, state: State<'_, AppState>) -> Result<Tr
     state
         .engine
         .get_credits(track_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_track_artists(
+    track_id: u64,
+    state: State<'_, AppState>,
+) -> Result<Vec<ArtistSummary>, String> {
+    state
+        .engine
+        .get_track_artists(track_id)
         .await
         .map_err(|e| e.to_string())
 }

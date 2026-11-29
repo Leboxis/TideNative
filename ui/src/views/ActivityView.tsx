@@ -49,8 +49,10 @@ export function ActivityView() {
 
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [authChallenge, setAuthChallenge] = useState<{
+    token: string;
+    auth_url: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const loadStats = useCallback(async (p: ActivityPeriod) => {
@@ -70,19 +72,49 @@ export function ActivityView() {
     return () => window.clearInterval(interval);
   }, [playbackState, period, loadStats]);
 
-  const handleConnectLastFm = async (e: React.FormEvent) => {
+  const handleBeginLastFm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
-    const res = await commands.connectLastfm(apiKey, apiSecret, username, password);
+    const res = await commands.beginLastfmAuth(apiKey.trim(), apiSecret.trim());
+    setSubmitting(false);
+    if (res.status === "ok") {
+      setAuthChallenge(res.data);
+      toast.info("Autorisez TideNative dans la page Last.fm qui vient de s'ouvrir.");
+    } else {
+      toast.error(res.error);
+    }
+  };
+
+  const handleCompleteLastFm = async () => {
+    if (!authChallenge || submitting) return;
+    setSubmitting(true);
+    const res = await commands.completeLastfmAuth(
+      apiKey.trim(),
+      apiSecret.trim(),
+      authChallenge.token,
+    );
     setSubmitting(false);
     if (res.status === "ok") {
       setLastFm(res.data);
       toast.success("Compte Last.fm connecté");
       setLastfmModalOpen(false);
-      setPassword("");
+      setAuthChallenge(null);
     } else {
       toast.error(res.error);
     }
+  };
+
+  const handleReopenLastFm = () => {
+    if (!authChallenge) return;
+    void commands
+      .openLastfmAuthPage(authChallenge.auth_url)
+      .then((res) => {
+        if (res.status === "error") {
+          toast.error(res.error);
+        }
+      })
+      .catch(() => toast.error("Impossible d'ouvrir la page Last.fm"));
   };
 
   const handleDisconnectLastFm = async () => {
@@ -109,7 +141,7 @@ export function ActivityView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Mon Activité</h1>
-          <p className="text-xs text-white/45 mt-0.5">
+          <p className="text-xs text-white/55 mt-0.5">
             Statistiques locales SQLite et scrobbling automatique Last.fm
           </p>
         </div>
@@ -133,40 +165,40 @@ export function ActivityView() {
       {/* Summary KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="card-oled rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-xs text-white/45">
+          <div className="flex items-center gap-2 text-xs text-white/55">
             <Flame className="h-4 w-4 text-[#33F3FF]" />
             Écoutes totales
           </div>
           <p className="mt-2 text-3xl font-bold text-white tabular-nums">
             {stats?.total_plays ?? 0}
           </p>
-          <p className="mt-1 text-xs text-white/40 tabular-nums">
+          <p className="mt-1 text-xs text-white/55 tabular-nums">
             {stats?.plays_last_30_days ?? 0} ces 30 derniers jours
           </p>
         </div>
 
         <div className="card-oled rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-xs text-white/45">
+          <div className="flex items-center gap-2 text-xs text-white/55">
             <Clock className="h-4 w-4 text-[#FFD432]" />
             Temps d&apos;écoute
           </div>
           <p className="mt-2 text-3xl font-bold text-white tabular-nums">
             {formatHours(stats?.total_secs ?? 0)}
           </p>
-          <p className="mt-1 text-xs text-white/40 tabular-nums">
+          <p className="mt-1 text-xs text-white/55 tabular-nums">
             {formatHours(stats?.secs_last_30_days ?? 0)} sur 30 jours
           </p>
         </div>
 
         <div className="card-oled rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-xs text-white/45">
+          <div className="flex items-center gap-2 text-xs text-white/55">
             <Users className="h-4 w-4 text-[#30D158]" />
             Artistes distincts
           </div>
           <p className="mt-2 text-3xl font-bold text-white tabular-nums">
             {stats?.unique_artists ?? 0}
           </p>
-          <p className="mt-1 text-xs text-white/40">Sur la période sélectionnée</p>
+          <p className="mt-1 text-xs text-white/55">Sur la période sélectionnée</p>
         </div>
       </div>
 
@@ -210,7 +242,7 @@ export function ActivityView() {
                   key={`${item.track.id}-${idx}`}
                   className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white/[0.05] transition-colors"
                 >
-                  <span className="w-5 text-center text-xs text-white/40 tabular-nums">
+                  <span className="w-5 text-center text-xs text-white/55 tabular-nums">
                     {idx + 1}
                   </span>
                   <CoverImage
@@ -222,7 +254,7 @@ export function ActivityView() {
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-white">{item.track.title}</p>
-                    <p className="truncate text-xs text-white/45">{item.track.artist_name}</p>
+                    <p className="truncate text-xs text-white/55">{item.track.artist_name}</p>
                   </div>
                   <span className="text-xs text-white/50 tabular-nums">
                     {item.play_count}× • {formatHours(item.total_secs)}
@@ -239,7 +271,7 @@ export function ActivityView() {
               ))}
             </div>
           ) : (
-            <p className="py-8 text-center text-xs text-white/35">Aucune écoute enregistrée.</p>
+            <p className="py-8 text-center text-xs text-white/55">Aucune écoute enregistrée.</p>
           )}
         </section>
 
@@ -258,10 +290,10 @@ export function ActivityView() {
                   }
                   className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer"
                 >
-                  <span className="w-5 text-center text-xs text-white/40 tabular-nums">
+                  <span className="w-5 text-center text-xs text-white/55 tabular-nums">
                     {idx + 1}
                   </span>
-                  <Disc3 className="h-4 w-4 text-white/35 shrink-0" />
+                  <Disc3 className="h-4 w-4 text-white/55 shrink-0" />
                   <span className="truncate flex-1 text-sm font-medium text-white">
                     {art.artist_name}
                   </span>
@@ -272,56 +304,88 @@ export function ActivityView() {
               ))}
             </div>
           ) : (
-            <p className="py-8 text-center text-xs text-white/35">Aucun artiste enregistré.</p>
+            <p className="py-8 text-center text-xs text-white/55">Aucun artiste enregistré.</p>
           )}
         </section>
       </div>
 
       {/* Last.fm Login Modal */}
-      <Dialog open={lastfmModalOpen} onOpenChange={setLastfmModalOpen}>
+      <Dialog
+        open={lastfmModalOpen}
+        onOpenChange={(open) => {
+          setLastfmModalOpen(open);
+          if (!open) setAuthChallenge(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Connexion Last.fm</DialogTitle>
             <DialogDescription>
-              Renseignez vos identifiants API Last.fm (clé + secret) et votre compte.
+              Autorisation officielle dans votre navigateur : TideNative ne vous demande
+              jamais votre mot de passe Last.fm.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleConnectLastFm} className="space-y-3">
-            <Input
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="API Key"
-              required
-            />
-            <Input
-              value={apiSecret}
-              onChange={(e) => setApiSecret(e.target.value)}
-              placeholder="Shared Secret"
-              type="password"
-              required
-            />
-            <Input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Nom d'utilisateur Last.fm"
-              required
-            />
-            <Input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mot de passe"
-              type="password"
-              required
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setLastfmModalOpen(false)}>
-                Annuler
-              </Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? "Connexion…" : "Connecter"}
-              </Button>
+          {authChallenge ? (
+            <div className="space-y-3">
+              <p className="text-xs text-white/70">
+                1. Autorisez TideNative dans la page Last.fm ouverte dans votre navigateur.
+              </p>
+              <p className="text-xs text-white/70">
+                2. Revenez ici, puis cliquez sur « J&apos;ai autorisé ».
+              </p>
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={handleReopenLastFm}>
+                  Rouvrir Last.fm
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void handleCompleteLastFm()}
+                  disabled={submitting}
+                >
+                  {submitting ? "Vérification…" : "J'ai autorisé"}
+                </Button>
+              </div>
             </div>
-          </form>
+          ) : (
+            <form onSubmit={handleBeginLastFm} className="space-y-3">
+              <p className="text-xs text-white/70">
+                Last.fm exige une clé d&apos;API applicative. Laissez les champs vides si
+                TideNative est configuré avec <code>TIDENATIVE_LASTFM_API_KEY</code> et{" "}
+                <code>TIDENATIVE_LASTFM_API_SECRET</code>.
+              </p>
+              <div className="space-y-1.5">
+                <label htmlFor="lastfm-api-key" className="text-xs font-medium text-white/70">
+                  API Key
+                </label>
+                <Input
+                  id="lastfm-api-key"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder="Clé d'API Last.fm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="lastfm-api-secret" className="text-xs font-medium text-white/70">
+                  Shared Secret
+                </label>
+                <Input
+                  id="lastfm-api-secret"
+                  value={apiSecret}
+                  onChange={(e) => setApiSecret(e.target.value)}
+                  placeholder="Secret de signature"
+                  type="password"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setLastfmModalOpen(false)}>
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting ? "Ouverture…" : "Continuer vers Last.fm"}
+                </Button>
+              </div>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 

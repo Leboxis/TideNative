@@ -143,31 +143,31 @@ export function AudioSettingsView() {
         {activeFormat ? (
           <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
             <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/40">Codec</p>
+              <p className="text-white/55">Codec</p>
               <p className="mt-1 font-semibold text-white">{activeFormat.codec}</p>
             </div>
             <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/40">Source PCM</p>
+              <p className="text-white/55">Source PCM</p>
               <p className="mt-1 font-semibold text-white tabular-nums">
                 {activeFormat.source_pcm.bits_per_sample}-bit /{" "}
                 {(activeFormat.source_pcm.sample_rate / 1000).toFixed(1)} kHz
               </p>
             </div>
             <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/40">Conteneur DAC</p>
+              <p className="text-white/55">Conteneur DAC</p>
               <p className="mt-1 font-semibold text-white tabular-nums">
                 {activeFormat.dac_container_bits}-bit ({activeFormat.dac_valid_bits}b)
               </p>
             </div>
             <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/40">Mode WASAPI</p>
+              <p className="text-white/55">Mode WASAPI</p>
               <p className="mt-1 font-semibold text-white">
                 {activeFormat.is_exclusive ? "Exclusif" : "Partagé"}
               </p>
             </div>
           </div>
         ) : (
-          <p className="text-xs text-white/45">
+          <p className="text-xs text-white/55">
             Aucun flux actif. Lancez un titre pour inspecter la négociation matérielle WASAPI.
           </p>
         )}
@@ -181,7 +181,9 @@ export function AudioSettingsView() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-white">Périphérique de sortie DAC / WASAPI</label>
+            <label htmlFor="settings-output-device" className="text-sm font-medium text-white">
+              Périphérique de sortie DAC / WASAPI
+            </label>
             <Button variant="ghost" size="sm" onClick={() => void handleRefreshDevices()}>
               <RefreshCw className="h-3.5 w-3.5" />
               Actualiser
@@ -193,7 +195,7 @@ export function AudioSettingsView() {
               void patchPrefs({ device_id: val === "__default__" ? null : val })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id="settings-output-device">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -208,12 +210,14 @@ export function AudioSettingsView() {
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-medium text-white">Qualité de streaming TIDAL</label>
+          <label htmlFor="settings-audio-quality" className="text-sm font-medium text-white">
+            Qualité de streaming TIDAL
+          </label>
           <Select
             value={preferences.audio_quality}
             onValueChange={(val) => void patchPrefs({ audio_quality: val as AudioQuality })}
           >
-            <SelectTrigger>
+            <SelectTrigger id="settings-audio-quality">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -250,7 +254,9 @@ export function AudioSettingsView() {
         />
 
         <div className="space-y-2 pt-1">
-          <label className="text-sm font-medium text-white">Normalisation ReplayGain</label>
+          <label htmlFor="settings-replaygain" className="text-sm font-medium text-white">
+            Normalisation ReplayGain
+          </label>
           <Select
             value={preferences.replay_gain_mode}
             onValueChange={(val) => {
@@ -261,7 +267,7 @@ export function AudioSettingsView() {
               });
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger id="settings-replaygain">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -330,7 +336,7 @@ export function AudioSettingsView() {
                   >
                     {opt.label}
                   </span>
-                  <span className="text-xs text-white/40">Aa Bb 123</span>
+                  <span className="text-xs text-white/55">Aa Bb 123</span>
                 </div>
                 <p className="mt-1 text-xs text-white/50">{opt.subtitle}</p>
               </button>
@@ -389,7 +395,7 @@ export function AudioSettingsView() {
             <div>
               <h2 className="text-sm font-semibold text-white">Mises à jour automatiques</h2>
               <p className="text-xs text-white/50 tabular-nums">
-                Version installée : v{updateInfo?.current_version ?? "0.1.0"}
+                Version installée : v{updateInfo?.current_version ?? "0.2.0"}
                 {updateInfo?.is_installed
                   ? " • Installateur Velopack actif"
                   : " • Mode portable / développement"}
@@ -475,7 +481,7 @@ export function AudioSettingsView() {
       <section className="card-oled flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
         <div>
           <h2 className="text-sm font-semibold text-white">Compte & Données Locales</h2>
-          <p className="text-xs text-white/45 mt-0.5 tabular-nums">
+          <p className="text-xs text-white/55 mt-0.5 tabular-nums">
             {authenticated
               ? `Session TIDAL active (ID ${userId ?? "—"} • ${countryCode ?? "—"})`
               : "Aucune session TIDAL active"}

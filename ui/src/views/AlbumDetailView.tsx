@@ -129,13 +129,13 @@ export function AlbumDetailView({ albumId }: AlbumDetailViewProps) {
         />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-widest text-white/45">
+            <span className="text-xs font-semibold uppercase tracking-widest text-white/55">
               Album
             </span>
             {data.album.release_date && (
               <>
                 <span className="text-white/25">•</span>
-                <span className="text-xs text-white/45 tabular-nums">
+                <span className="text-xs text-white/55 tabular-nums">
                   {data.album.release_date.slice(0, 4)}
                 </span>
               </>

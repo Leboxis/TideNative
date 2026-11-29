@@ -440,7 +440,7 @@ export function DiscoverView() {
                             {track.artist_name}
                           </p>
                         </div>
-                        <span className="shrink-0 text-[11px] text-white/45 tabular-nums">
+                        <span className="shrink-0 text-[11px] text-white/55 tabular-nums">
                           {formatSecs(track.duration_secs)}
                         </span>
                       </button>
