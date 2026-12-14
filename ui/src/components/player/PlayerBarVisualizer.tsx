@@ -15,12 +15,13 @@ interface PlayerBarVisualizerProps {
 const BAR_COUNT = 7;
 const MIN_LEVEL = 0.16;
 const REST_LEVELS = new Float32Array(BAR_COUNT);
-const ATTACK_TAU_SEC = 0.085;
-const RELEASE_TAU_SEC = 0.21;
+const ATTACK_TAU_SEC = 0.032;
+const RELEASE_TAU_SEC = 0.125;
 
 function computeTargets(
   source: Float32Array,
   out: Float32Array,
+  prevRaw: Float32Array,
   state: { floor: number; ceiling: number },
 ) {
   const b0 = source[0] ?? 0;
@@ -29,27 +30,36 @@ function computeTargets(
   const b3 = source[3] ?? 0;
   const b4 = source[4] ?? 0;
 
-  const raw0 = b0 * 0.92;
-  const raw1 = b0 * 0.45 + b1 * 0.55;
-  const raw2 = b1 * 0.7 + b2 * 0.3;
-  const raw3 = b2 * 1.12;
-  const raw4 = b2 * 0.3 + b3 * 0.7;
-  const raw5 = b3 * 0.45 + b4 * 0.55;
-  const raw6 = b4 * 1.15;
+  const vals = [
+    b0 * 0.95,
+    b0 * 0.4 + b1 * 0.6,
+    b1 * 0.7 + b2 * 0.3,
+    b2 * 1.15,
+    b2 * 0.3 + b3 * 0.7,
+    b3 * 0.4 + b4 * 0.6,
+    b4 * 1.2,
+  ];
 
-  const avg = (raw0 + raw1 + raw2 + raw3 + raw4 + raw5 + raw6) / 7;
-  const max = Math.max(raw0, raw1, raw2, raw3, raw4, raw5, raw6);
-
-  state.floor = state.floor * 0.96 + avg * 0.04;
-  state.ceiling = Math.max(0.14, max > state.ceiling ? max : state.ceiling * 0.985);
-
-  const base = state.floor * 0.42;
-  const span = Math.max(0.08, state.ceiling - base);
-
-  const vals = [raw0, raw1, raw2, raw3, raw4, raw5, raw6];
+  let sum = 0;
+  let max = 0;
   for (let i = 0; i < BAR_COUNT; i++) {
-    const norm = Math.max(0, Math.min(1, (vals[i] - base) / span));
-    out[i] = Math.pow(norm, 1.25);
+    sum += vals[i];
+    if (vals[i] > max) max = vals[i];
+  }
+  const avg = sum / BAR_COUNT;
+
+  state.floor = state.floor * 0.93 + avg * 0.07;
+  state.ceiling = Math.max(0.12, max > state.ceiling ? max : state.ceiling * 0.975);
+
+  const base = state.floor * 0.55;
+  const span = Math.max(0.06, state.ceiling - base);
+
+  for (let i = 0; i < BAR_COUNT; i++) {
+    const v = vals[i];
+    const transient = Math.max(0, v - prevRaw[i]) * 1.6;
+    prevRaw[i] = v;
+    const norm = Math.max(0, Math.min(1, (v + transient - base) / span));
+    out[i] = Math.pow(norm, 1.1);
   }
 }
 
@@ -61,19 +71,22 @@ export const PlayerBarVisualizer = memo(function PlayerBarVisualizer({
   const actionsRef = useRef<BarVisualizerActions | null>(null);
   const targetsRef = useRef(new Float32Array(BAR_COUNT));
   const displayRef = useRef(new Float32Array(BAR_COUNT));
+  const prevRawRef = useRef(new Float32Array(BAR_COUNT));
 
   useEffect(() => {
     const targets = targetsRef.current;
     const display = displayRef.current;
+    const prevRaw = prevRawRef.current;
 
     if (!active) {
       targets.fill(0);
       display.fill(0);
+      prevRaw.fill(0);
       actionsRef.current?.paint(REST_LEVELS);
       return;
     }
 
-    const range = { floor: 0.08, ceiling: 0.3 };
+    const range = { floor: 0.06, ceiling: 0.24 };
     let rafId = 0;
     let lastMs = performance.now();
 
@@ -82,7 +95,7 @@ export const PlayerBarVisualizer = memo(function PlayerBarVisualizer({
       lastMs = nowMs;
 
       if (!document.hidden) {
-        computeTargets(telemetryRuntime.levels, targets, range);
+        computeTargets(telemetryRuntime.levels, targets, prevRaw, range);
         const attackAlpha = 1 - Math.exp(-dtSec / ATTACK_TAU_SEC);
         const releaseAlpha = 1 - Math.exp(-dtSec / RELEASE_TAU_SEC);
 

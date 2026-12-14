@@ -148,7 +148,7 @@ export function AudioSettingsView() {
   return (
     <div className="mx-auto w-full max-w-[880px] space-y-5 pb-12 text-[#F4F4F6]">
       {/* Page Header + Segmented Section Switcher */}
-      <header className="flex flex-col gap-4 border-b border-white/[0.07] pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3.5 border-b border-white/[0.07] pb-5">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">
             Configuration
@@ -156,14 +156,11 @@ export function AudioSettingsView() {
           <h1 className="mt-1 text-[24px] font-semibold leading-[1.2] tracking-[-0.025em] text-[#F4F4F6]">
             Paramètres
           </h1>
-          <p className="mt-1 text-[13px] leading-[1.45] text-[#9A9BA3]">
-            Pipeline WASAPI Bit-Perfect, typographie, comportement bureau et mises à jour
-          </p>
         </div>
 
         <nav
           aria-label="Sections des paramètres"
-          className="inline-flex flex-wrap items-center gap-0.5 self-start rounded-[12px] border border-white/[0.07] bg-[#18181A] p-1 sm:self-auto"
+          className="inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[12px] border border-white/[0.07] bg-[#18181A] p-1"
         >
           {SECTION_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -173,7 +170,7 @@ export function AudioSettingsView() {
                 key={tab.id}
                 type="button"
                 onClick={() => scrollToSection(tab.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium transition-colors duration-120 cursor-pointer ${
+                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 cursor-pointer ${
                   isActive ? "text-[#F4F4F6]" : "text-[#9A9BA3] hover:text-[#F4F4F6]"
                 }`}
               >
@@ -530,7 +527,7 @@ export function AudioSettingsView() {
                   Mises à jour
                 </p>
                 <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-[#D4D4D8] tabular-nums">
-                  v{updateInfo?.current_version ?? "0.2.7"}
+                  v{updateInfo?.current_version ?? "0.2.8"}
                 </span>
               </div>
               <h2 className="mt-0.5 text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-[#F4F4F6]">
