@@ -4348,7 +4348,7 @@ dependencies = [
 
 [[package]]
 name = "tidenative-tauri"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "reqwest",
  "semver",
