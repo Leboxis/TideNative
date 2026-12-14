@@ -1,7 +1,6 @@
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -91,22 +90,6 @@ pub struct VelopackInstall {
     pub app_id: String,
     pub version: Version,
     pub channel: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct GithubRelease {
-    #[serde(default)]
-    draft: bool,
-    #[serde(default)]
-    prerelease: bool,
-    #[serde(default)]
-    assets: Vec<GithubAsset>,
-}
-
-#[derive(Debug, Deserialize)]
-struct GithubAsset {
-    name: String,
-    browser_download_url: String,
 }
 
 pub fn handle_velopack_startup() {
@@ -351,6 +334,17 @@ pub fn parse_github_repo(source_url: &str) -> Option<(String, String)> {
     Some((owner, repo))
 }
 
+fn github_latest_feed_url(owner: &str, repo: &str, channel: &str) -> String {
+    format!("https://github.com/{owner}/{repo}/releases/latest/download/releases.{channel}.json")
+}
+
+fn github_asset_url(owner: &str, repo: &str, version: &str, file_name: &str) -> String {
+    format!(
+        "https://github.com/{owner}/{repo}/releases/download/v{version}/{}",
+        safe_file_name(file_name)
+    )
+}
+
 async fn fetch_release_feed(source_url: &str, channel: &str) -> Result<Vec<VelopackAsset>, String> {
     let releases_filename = format!("releases.{channel}.json");
 
@@ -373,10 +367,12 @@ async fn fetch_release_feed(source_url: &str, channel: &str) -> Result<Vec<Velop
     let client = build_http_client()?;
 
     if let Some((owner, repo)) = parse_github_repo(source_url) {
-        let api_url = format!("https://api.github.com/repos/{owner}/{repo}/releases?per_page=10");
+        // Read the feed from the latest stable release asset instead of the
+        // unauthenticated GitHub API, which is capped at 60 requests per hour
+        // per IP and can fail with HTTP 403 behind shared addresses.
+        let feed_url = github_latest_feed_url(&owner, &repo, channel);
         let resp = client
-            .get(&api_url)
-            .header("Accept", "application/vnd.github+json")
+            .get(&feed_url)
             .send()
             .await
             .map_err(|e| format!("Erreur réseau GitHub Releases : {e}"))?;
@@ -388,42 +384,20 @@ async fn fetch_release_feed(source_url: &str, channel: &str) -> Result<Vec<Velop
             return Err(format!("GitHub Releases a répondu HTTP {}", resp.status()));
         }
 
-        let releases: Vec<GithubRelease> = resp
+        let mut feed: VelopackAssetFeed = resp
             .json()
             .await
-            .map_err(|e| format!("Réponse GitHub Releases invalide : {e}"))?;
+            .map_err(|e| format!("Flux releases JSON invalide : {e}"))?;
 
-        let mut all_assets = Vec::new();
-        for release in releases.into_iter().filter(|r| !r.draft && !r.prerelease) {
-            let Some(feed_asset) = release
-                .assets
-                .iter()
-                .find(|a| a.name.eq_ignore_ascii_case(&releases_filename))
-            else {
-                continue;
-            };
-
-            let url_map: HashMap<String, String> = release
-                .assets
-                .iter()
-                .map(|a| (a.name.to_ascii_lowercase(), a.browser_download_url.clone()))
-                .collect();
-
-            let Ok(feed_resp) = client.get(&feed_asset.browser_download_url).send().await else {
-                continue;
-            };
-            if !feed_resp.status().is_success() {
-                continue;
-            }
-            let Ok(mut feed) = feed_resp.json::<VelopackAssetFeed>().await else {
-                continue;
-            };
-            for asset in &mut feed.Assets {
-                asset.download_url = url_map.get(&asset.FileName.to_ascii_lowercase()).cloned();
-            }
-            all_assets.extend(feed.Assets);
+        for asset in &mut feed.Assets {
+            asset.download_url = Some(github_asset_url(
+                &owner,
+                &repo,
+                &asset.Version,
+                &asset.FileName,
+            ));
         }
-        return Ok(all_assets);
+        return Ok(feed.Assets);
     }
 
     let base = source_url.trim_end_matches('/');
@@ -818,6 +792,23 @@ mod tests {
             Some(("Leboxis".to_string(), "TideNative".to_string()))
         );
         assert_eq!(parse_github_repo("https://updates.example.com"), None);
+    }
+
+    #[test]
+    fn builds_latest_feed_and_versioned_asset_urls() {
+        assert_eq!(
+            github_latest_feed_url("Leboxis", "TideNative", "win"),
+            "https://github.com/Leboxis/TideNative/releases/latest/download/releases.win.json"
+        );
+        assert_eq!(
+            github_asset_url(
+                "Leboxis",
+                "TideNative",
+                "0.2.3",
+                "TideNative-0.2.3-full.nupkg"
+            ),
+            "https://github.com/Leboxis/TideNative/releases/download/v0.2.3/TideNative-0.2.3-full.nupkg"
+        );
     }
 
     #[test]
