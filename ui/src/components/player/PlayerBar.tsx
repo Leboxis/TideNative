@@ -257,11 +257,7 @@ export function PlayerBar() {
 
         {/* Right: Bar visualizer + Signal Path Popover + Volume + Queue */}
         <div className="flex w-[30%] items-center justify-end gap-2">
-          <PlayerBarVisualizer
-            active={isPlaying}
-            accentColor={currentPalette.accent}
-            className="hidden xl:flex"
-          />
+          <PlayerBarVisualizer active={isPlaying} className="hidden xl:flex" />
 
           {currentTrack && activeFormat && (
             <Popover>
@@ -276,7 +272,7 @@ export function PlayerBar() {
                       activeFormat.is_bit_perfect ? "bg-[#30D158]" : "bg-[#33F3FF]"
                     }`}
                   />
-                  <span className="hidden xl:inline">{activeFormat.codec}</span>
+                  <span className="hidden 2xl:inline">{activeFormat.codec}</span>
                   <span>
                     {`${activeFormat.source_pcm.bits_per_sample}b/${Math.round(activeFormat.source_pcm.sample_rate / 1000)}k`}
                   </span>
