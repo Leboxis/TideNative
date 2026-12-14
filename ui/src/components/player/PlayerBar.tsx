@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { commands } from "@/bindings";
 import { DolbyAudioLogo } from "@/components/media/DolbyAudioLogo";
 import { MatrixOrbCanvas } from "@/components/player/MatrixOrbCanvas";
+import { PlayerBarVisualizer } from "@/components/player/PlayerBarVisualizer";
 import { Scrubber } from "@/components/player/Scrubber";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -254,13 +255,12 @@ export function PlayerBar() {
           />
         </div>
 
-        {/* Right: MatrixOrb + Signal Path Popover + Volume + Queue */}
+        {/* Right: Bar visualizer + Signal Path Popover + Volume + Queue */}
         <div className="flex w-[30%] items-center justify-end gap-2">
-          <MatrixOrbCanvas
+          <PlayerBarVisualizer
             active={isPlaying}
             accentColor={currentPalette.accent}
-            size={30}
-            className="hidden xl:block shrink-0"
+            className="hidden xl:flex"
           />
 
           {currentTrack && activeFormat && (

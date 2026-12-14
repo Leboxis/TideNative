@@ -8,7 +8,7 @@
   - `app-tauri` (`tidenative-tauri`, binaire `TideNative`) : shell desktop Windows Tauri v2 (fenêtre frameless `visible: false` `#040406` zéro flash blanc, protocole asynchrone `tidal-cover://`, `Channel<InvokeResponseBody::Raw>` binaire 44 octets à 60 Hz pausé au repos, commandes/événements typés `tauri-specta` -> `ui/src/bindings.ts`).
 - **Frontend 120 Hz (`ui/`)** :
   - Vite 6, React 19, TypeScript, Tailwind CSS v4 (palette OLED Spatial Immersion `#040406` / `#111116`), primitives shadcn/ui (Radix UI), Motion (`motion/react`), Zustand, TanStack Virtual, Sonner, Vitest.
-  - Règles 120 Hz : zéro `setState` par frame (`Scrubber` via `MotionValue` `scaleX`, `MatrixOrbCanvas` lisant `Float32Array(5)` dans `requestAnimationFrame`), fond ambiant réactif à la pochette en crossfade `opacity` GPU uniquement.
+  - Règles 120 Hz : zéro `setState` par frame (`Scrubber` via `MotionValue` `scaleX`, `MatrixOrbCanvas` et `PlayerBarVisualizer` (audiocn `BarVisualizer`) lisant `Float32Array(5)` dans `requestAnimationFrame`), fond ambiant réactif à la pochette en crossfade `opacity` GPU uniquement.
 
 ## Documentation officielle TIDAL (référence permanente)
 

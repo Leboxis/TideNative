@@ -17,6 +17,7 @@
     "hooks": "@/hooks"
   },
   "registries": {
-    "@rare-ui": "https://rareui.in/r/{name}.json"
+    "@rare-ui": "https://rareui.in/r/{name}.json",
+    "@audiocn": "https://www.audiocn.dev/r/{name}.json"
   }
 }
