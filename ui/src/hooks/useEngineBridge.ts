@@ -22,8 +22,7 @@ export function useEngineBridge() {
   const setUpdateProgress = useUpdaterStore((s) => s.setProgress);
   const loadUpdateStatus = useUpdaterStore((s) => s.loadStatus);
   const checkForUpdates = useUpdaterStore((s) => s.checkForUpdates);
-  const downloadUpdate = useUpdaterStore((s) => s.downloadUpdate);
-  const applyAndRestart = useUpdaterStore((s) => s.applyAndRestart);
+  const openUpdatePopup = useUpdaterStore((s) => s.openPopup);
 
   // Reveal the frameless OLED window immediately after React's initial commit.
   // Never gate on requestAnimationFrame: WebView2 suspends rAF while HWND is hidden.
@@ -56,43 +55,19 @@ export function useEngineBridge() {
       void loadUpdateStatus().then(async (status) => {
         if (cancelled || !status?.is_installed) return;
         if (status.pending_restart && status.available_version) {
-          toast.success(`TideNative v${status.available_version} prête à installer`, {
-            duration: 10000,
-            action: {
-              label: "Redémarrer",
-              onClick: () => void applyAndRestart(),
-            },
-          });
+          openUpdatePopup();
           return;
         }
-        const remote = await checkForUpdates({ silent: true });
-        if (cancelled || !remote) return;
-        if (remote.pending_restart && remote.available_version) {
-          toast.success(`TideNative v${remote.available_version} prête à installer`, {
-            duration: 10000,
-            action: {
-              label: "Redémarrer",
-              onClick: () => void applyAndRestart(),
-            },
-          });
-        } else if (remote.update_available && remote.available_version) {
-          toast.info(`Mise à jour TideNative v${remote.available_version} disponible`, {
-            duration: 10000,
-            action: {
-              label: "Télécharger",
-              onClick: () => void downloadUpdate(),
-            },
-          });
-        }
+        await checkForUpdates({ silent: true, openPopupIfAvailable: true });
       });
-    }, 3500);
+    }, 1200);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       unlistenUpdate?.();
     };
-  }, [setUpdateProgress, loadUpdateStatus, checkForUpdates, downloadUpdate, applyAndRestart]);
+  }, [setUpdateProgress, loadUpdateStatus, checkForUpdates, openUpdatePopup]);
 
   useEffect(() => {
     let cancelled = false;

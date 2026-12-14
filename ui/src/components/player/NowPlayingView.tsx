@@ -1,11 +1,13 @@
 import {
   ChevronDown,
+  Copy,
   Disc3,
   GripVertical,
   Heart,
   LocateFixed,
   Lock,
   Minimize2,
+  Minus,
   Pause,
   Play,
   Repeat,
@@ -13,9 +15,11 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Square,
   Trash2,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { AnimatePresence, Reorder, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -83,6 +87,7 @@ export function NowPlayingView() {
   const [trackArtists, setTrackArtists] = useState<ArtistSummary[]>([]);
   const [activeLineIdx, setActiveLineIdx] = useState(-1);
   const [lyricsAutoScrollPaused, setLyricsAutoScrollPaused] = useState(false);
+  const [maximized, setMaximized] = useState(false);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const lastIdxRef = useRef(-1);
   const resumeAutoScrollTimerRef = useRef<number | null>(null);
@@ -145,6 +150,46 @@ export function NowPlayingView() {
   }, []);
 
   useEffect(() => clearLyricsTimers, [clearLyricsTimers]);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const syncMax = () => {
+      commands
+        .isWindowMaximized()
+        .then((res) => {
+          if (alive && res.status === "ok") setMaximized(res.data);
+        })
+        .catch(() => {});
+    };
+    syncMax();
+    let timer: number | null = null;
+    const onResize = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        syncMax();
+      }, 100);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      alive = false;
+      window.removeEventListener("resize", onResize);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [open]);
+
+  const handleToggleMax = async () => {
+    const res = await commands.toggleMaximizeWindow();
+    if (res.status === "ok") setMaximized(res.data);
+  };
+
+  const handleHeaderDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.hasAttribute("data-tauri-drag-region")) {
+      void handleToggleMax();
+    }
+  };
 
   useEffect(() => {
     if (!open || trackId === null) return;
@@ -324,7 +369,8 @@ export function NowPlayingView() {
           {/* Header */}
           <div
             data-tauri-drag-region
-            className="relative z-10 flex items-center justify-between px-8 py-5 select-none"
+            onDoubleClick={handleHeaderDoubleClick}
+            className="relative z-10 flex items-center justify-between px-4 py-3.5 sm:px-8 sm:py-5 select-none"
           >
             <div className="flex items-center gap-2">
               <ActionTooltip label="Quitter" shortcut="Échap" side="bottom">
@@ -346,6 +392,39 @@ export function NowPlayingView() {
                 >
                   <Minimize2 className="h-3.5 w-3.5" />
                   Mode compact
+                </button>
+              </ActionTooltip>
+            </div>
+
+            <div className="flex items-center gap-0.5 shrink-0">
+              <ActionTooltip label="Réduire la fenêtre" side="bottom">
+                <button
+                  type="button"
+                  aria-label="Réduire la fenêtre"
+                  onClick={() => void commands.minimizeWindow()}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
+              <ActionTooltip label={maximized ? "Restaurer" : "Agrandir"} side="bottom">
+                <button
+                  type="button"
+                  aria-label={maximized ? "Restaurer la fenêtre" : "Agrandir la fenêtre"}
+                  onClick={() => void handleToggleMax()}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  {maximized ? <Copy className="h-3 w-3" /> : <Square className="h-3 w-3" />}
+                </button>
+              </ActionTooltip>
+              <ActionTooltip label="Fermer" side="bottom">
+                <button
+                  type="button"
+                  aria-label="Fermer la fenêtre"
+                  onClick={() => void commands.closeMainWindow()}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:bg-[#ff453a] hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </ActionTooltip>
             </div>

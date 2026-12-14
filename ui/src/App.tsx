@@ -6,6 +6,7 @@ import { CreatePlaylistDialog } from "@/components/modals/CreatePlaylistDialog";
 import { CreditsDialog } from "@/components/modals/CreditsDialog";
 import { ImportPlaylistDialog } from "@/components/modals/ImportPlaylistDialog";
 import { ShortcutsDialog } from "@/components/modals/ShortcutsDialog";
+import { UpdateDialog } from "@/components/modals/UpdateDialog";
 import { NowPlayingView } from "@/components/player/NowPlayingView";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { CommandSearch } from "@/components/search/CommandSearch";
@@ -123,6 +124,7 @@ export default function App() {
           <AddToPlaylistDialog />
           <CreditsDialog />
           <ShortcutsDialog />
+          <UpdateDialog />
         </>
       }
     >

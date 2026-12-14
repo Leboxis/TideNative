@@ -1,14 +1,19 @@
 import {
+  Check,
   Download,
   FolderOpen,
+  Headphones,
   LogOut,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Type,
+  UserCheck,
 } from "lucide-react";
-import { useEffect } from "react";
+import { motion } from "motion/react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   type AppPreferences,
@@ -17,8 +22,6 @@ import {
   type UiFontFamily,
   commands,
 } from "@/bindings";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -26,10 +29,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { UI_FONT_STACKS, usePlaybackStore } from "@/stores/playbackStore";
 import { useUpdaterStore } from "@/stores/updaterStore";
+
+type SettingsSectionId = "audio" | "appearance" | "playback" | "updates" | "account";
+
+const SECTION_TABS: { id: SettingsSectionId; label: string; icon: typeof Headphones }[] = [
+  { id: "audio", label: "Audio", icon: Headphones },
+  { id: "appearance", label: "Apparence", icon: Type },
+  { id: "playback", label: "Lecture", icon: SlidersHorizontal },
+  { id: "updates", label: "Mises à jour", icon: Sparkles },
+  { id: "account", label: "Compte", icon: UserCheck },
+];
 
 const QUALITY_OPTIONS: { value: AudioQuality; label: string }[] = [
   { value: "HiResLossless", label: "MAX — Hi-Res FLAC (24-bit / 192 kHz)" },
@@ -90,10 +102,21 @@ export function AudioSettingsView() {
   const checkForUpdates = useUpdaterStore((s) => s.checkForUpdates);
   const downloadUpdate = useUpdaterStore((s) => s.downloadUpdate);
   const applyAndRestart = useUpdaterStore((s) => s.applyAndRestart);
+  const openUpdatePopup = useUpdaterStore((s) => s.openPopup);
+
+  const [activeTab, setActiveTab] = useState<SettingsSectionId>("audio");
 
   useEffect(() => {
     void loadUpdateStatus();
   }, [loadUpdateStatus]);
+
+  const scrollToSection = (id: SettingsSectionId) => {
+    setActiveTab(id);
+    const el = document.getElementById(`settings-section-${id}`);
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const patchPrefs = async (patch: Partial<AppPreferences>) => {
     const next: AppPreferences = { ...preferences, ...patch };
@@ -123,138 +146,213 @@ export function AudioSettingsView() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pb-10">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">Paramètres Audio</h1>
-        <p className="text-xs text-white/60 mt-0.5">
-          Pipeline WASAPI Windows Bit-Perfect, qualité Hi-Res et préférences bureau
-        </p>
-      </div>
-
-      {/* Live Hardware Diagnostic */}
-      <section className="card-oled rounded-2xl p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#30D158]" />
-            <h2 className="text-sm font-semibold text-white">Diagnostic du Pipeline Actif</h2>
-          </div>
-          {activeFormat?.is_bit_perfect && <Badge variant="bitperfect">Bit-Perfect Actif</Badge>}
-        </div>
-        {activeFormat ? (
-          <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/55">Codec</p>
-              <p className="mt-1 font-semibold text-white">{activeFormat.codec}</p>
-            </div>
-            <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/55">Source PCM</p>
-              <p className="mt-1 font-semibold text-white tabular-nums">
-                {activeFormat.source_pcm.bits_per_sample}-bit /{" "}
-                {(activeFormat.source_pcm.sample_rate / 1000).toFixed(1)} kHz
-              </p>
-            </div>
-            <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/55">Conteneur DAC</p>
-              <p className="mt-1 font-semibold text-white tabular-nums">
-                {activeFormat.dac_container_bits}-bit ({activeFormat.dac_valid_bits}b)
-              </p>
-            </div>
-            <div className="rounded-xl bg-white/[0.03] p-3">
-              <p className="text-white/55">Mode WASAPI</p>
-              <p className="mt-1 font-semibold text-white">
-                {activeFormat.is_exclusive ? "Exclusif" : "Partagé"}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <p className="text-xs text-white/55">
-            Aucun flux actif. Lancez un titre pour inspecter la négociation matérielle WASAPI.
+    <div className="mx-auto w-full max-w-[880px] space-y-5 pb-12 text-[#F4F4F6]">
+      {/* Page Header + Segmented Section Switcher */}
+      <header className="flex flex-col gap-4 border-b border-white/[0.07] pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">
+            Configuration
           </p>
-        )}
-      </section>
+          <h1 className="mt-1 text-[24px] font-semibold leading-[1.2] tracking-[-0.025em] text-[#F4F4F6]">
+            Paramètres
+          </h1>
+          <p className="mt-1 text-[13px] leading-[1.45] text-[#9A9BA3]">
+            Pipeline WASAPI Bit-Perfect, typographie, comportement bureau et mises à jour
+          </p>
+        </div>
 
-      {/* Output Device & Quality */}
-      <section className="card-oled rounded-2xl p-5 space-y-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-white/50">
-          Sortie Matérielle & Qualité
-        </h2>
+        <nav
+          aria-label="Sections des paramètres"
+          className="inline-flex flex-wrap items-center gap-0.5 self-start rounded-[12px] border border-white/[0.07] bg-[#18181A] p-1 sm:self-auto"
+        >
+          {SECTION_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => scrollToSection(tab.id)}
+                className={`relative inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium transition-colors duration-120 cursor-pointer ${
+                  isActive ? "text-[#F4F4F6]" : "text-[#9A9BA3] hover:text-[#F4F4F6]"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="settings-section-pill"
+                    transition={{ type: "spring", stiffness: 500, damping: 35 }}
+                    className="absolute inset-0 rounded-[8px] border border-white/[0.08] bg-[#26272B]"
+                  />
+                )}
+                <Icon className="relative z-10 h-3.5 w-3.5" strokeWidth={1.75} />
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </header>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label htmlFor="settings-output-device" className="text-sm font-medium text-white">
-              Périphérique de sortie DAC / WASAPI
-            </label>
-            <Button variant="ghost" size="sm" onClick={() => void handleRefreshDevices()}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              Actualiser
-            </Button>
+      {/* Section 1: Audio & Hardware Pipeline */}
+      <section
+        id="settings-section-audio"
+        className="scroll-mt-4 rounded-[16px] border border-white/[0.07] bg-[#18181A] p-5 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#26272B] text-[#F4F4F6]">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">
+                Pipeline matériel
+              </p>
+              <h2 className="text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-[#F4F4F6]">
+                Sortie DAC / WASAPI & Qualité
+              </h2>
+            </div>
           </div>
-          <Select
-            value={preferences.device_id ?? "__default__"}
-            onValueChange={(val) =>
-              void patchPrefs({ device_id: val === "__default__" ? null : val })
-            }
-          >
-            <SelectTrigger id="settings-output-device">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__default__">Périphérique Windows par défaut</SelectItem>
-              {devices.map((dev) => (
-                <SelectItem key={dev.id} value={dev.id}>
-                  {dev.name} {dev.is_default ? "(Défaut)" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+          {activeFormat ? (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                activeFormat.is_bit_perfect
+                  ? "bg-[rgba(16,185,129,0.15)] text-[#6EE7B7]"
+                  : "bg-[rgba(56,155,255,0.16)] text-[#7DD3FC]"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  activeFormat.is_bit_perfect ? "bg-[#6EE7B7]" : "bg-[#7DD3FC]"
+                }`}
+              />
+              {activeFormat.is_bit_perfect ? "Bit-Perfect Actif" : "WASAPI Actif"}
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-[#9A9BA3]">
+              En veille
+            </span>
+          )}
+        </div>
+
+        {/* Live Telemetry Tray */}
+        <div className="rounded-[12px] border border-white/[0.06] bg-[#1E1F22] p-3.5">
+          {activeFormat ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <MetricCell label="Codec" value={activeFormat.codec} />
+              <MetricCell
+                label="Source PCM"
+                value={`${activeFormat.source_pcm.bits_per_sample}-bit / ${(activeFormat.source_pcm.sample_rate / 1000).toFixed(1)} kHz`}
+              />
+              <MetricCell
+                label="Conteneur DAC"
+                value={`${activeFormat.dac_container_bits}-bit (${activeFormat.dac_valid_bits}b)`}
+              />
+              <MetricCell
+                label="Mode WASAPI"
+                value={activeFormat.is_exclusive ? "Exclusif" : "Partagé"}
+              />
+            </div>
+          ) : (
+            <p className="text-[12.5px] text-[#9A9BA3]">
+              Aucun flux actif. Lancez un titre pour inspecter la négociation matérielle WASAPI.
+            </p>
+          )}
+        </div>
+
+        {/* Select Controls Grid */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="settings-output-device"
+                className="text-[13px] font-medium text-[#F4F4F6]"
+              >
+                Périphérique de sortie
+              </label>
+              <button
+                type="button"
+                onClick={() => void handleRefreshDevices()}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/[0.08] bg-[#26272B] px-2.5 py-1 text-[11.5px] font-medium text-[#D4D4D8] transition-all duration-120 hover:border-white/[0.16] hover:bg-[#2E3036] hover:text-[#F4F4F6] active:scale-[0.98] cursor-pointer"
+              >
+                <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
+                Actualiser
+              </button>
+            </div>
+            <Select
+              value={preferences.device_id ?? "__default__"}
+              onValueChange={(val) =>
+                void patchPrefs({ device_id: val === "__default__" ? null : val })
+              }
+            >
+              <SelectTrigger
+                id="settings-output-device"
+                className="h-10 rounded-[10px] border-white/[0.10] bg-[#1E1F22] text-[13px] text-[#F4F4F6] hover:border-white/[0.18]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__default__">Périphérique Windows par défaut</SelectItem>
+                {devices.map((dev) => (
+                  <SelectItem key={dev.id} value={dev.id}>
+                    {dev.name} {dev.is_default ? "(Défaut)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="settings-audio-quality"
+              className="block text-[13px] font-medium text-[#F4F4F6] pt-0.5"
+            >
+              Qualité de streaming TIDAL
+            </label>
+            <Select
+              value={preferences.audio_quality}
+              onValueChange={(val) => void patchPrefs({ audio_quality: val as AudioQuality })}
+            >
+              <SelectTrigger
+                id="settings-audio-quality"
+                className="h-10 rounded-[10px] border-white/[0.10] bg-[#1E1F22] text-[13px] text-[#F4F4F6] hover:border-white/[0.18]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {QUALITY_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Hairline Toggle Rows */}
+        <div className="divide-y divide-white/[0.06] rounded-[12px] border border-white/[0.07] bg-[#1E1F22]">
+          <SettingRow
+            title="Mode exclusif WASAPI"
+            description="Accès matériel direct au DAC (contourne le mixeur Windows, horloge native)."
+            checked={preferences.exclusive_mode}
+            onCheckedChange={(checked) => void patchPrefs({ exclusive_mode: checked })}
+          />
+          <SettingRow
+            title="Repli automatique en mode partagé"
+            description="Bascule sans erreur en WASAPI Partagé si le DAC est occupé par une autre app."
+            checked={preferences.fallback_to_shared}
+            onCheckedChange={(checked) => void patchPrefs({ fallback_to_shared: checked })}
+          />
+          <SettingRow
+            title="Verrouillage Bit-Perfect (Volume fixe 100 %)"
+            description="Désactive toute atténuation logicielle pour garantir l'intégrité binaire."
+            checked={preferences.bit_perfect_lock}
+            onCheckedChange={(checked) => void patchPrefs({ bit_perfect_lock: checked })}
+          />
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="settings-audio-quality" className="text-sm font-medium text-white">
-            Qualité de streaming TIDAL
-          </label>
-          <Select
-            value={preferences.audio_quality}
-            onValueChange={(val) => void patchPrefs({ audio_quality: val as AudioQuality })}
-          >
-            <SelectTrigger id="settings-audio-quality">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {QUALITY_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <Separator />
-
-        <SettingRow
-          title="Mode exclusif WASAPI"
-          description="Accès matériel direct au DAC (contourne le mixeur Windows, horloge native)."
-          checked={preferences.exclusive_mode}
-          onCheckedChange={(checked) => void patchPrefs({ exclusive_mode: checked })}
-        />
-
-        <SettingRow
-          title="Repli automatique en mode partagé"
-          description="Bascule sans erreur en WASAPI Partagé si le DAC est occupé par une autre app."
-          checked={preferences.fallback_to_shared}
-          onCheckedChange={(checked) => void patchPrefs({ fallback_to_shared: checked })}
-        />
-
-        <SettingRow
-          title="Verrouillage Bit-Perfect (Volume fixe 100 %)"
-          description="Désactive toute atténuation logicielle pour garantir l'intégrité binaire."
-          checked={preferences.bit_perfect_lock}
-          onCheckedChange={(checked) => void patchPrefs({ bit_perfect_lock: checked })}
-        />
-
-        <div className="space-y-2 pt-1">
-          <label htmlFor="settings-replaygain" className="text-sm font-medium text-white">
+          <label htmlFor="settings-replaygain" className="block text-[13px] font-medium text-[#F4F4F6]">
             Normalisation ReplayGain
           </label>
           <Select
@@ -267,7 +365,10 @@ export function AudioSettingsView() {
               });
             }}
           >
-            <SelectTrigger id="settings-replaygain">
+            <SelectTrigger
+              id="settings-replaygain"
+              className="h-10 rounded-[10px] border-white/[0.10] bg-[#1E1F22] text-[13px] text-[#F4F4F6] hover:border-white/[0.18]"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -281,21 +382,35 @@ export function AudioSettingsView() {
         </div>
       </section>
 
-      {/* Appearance & Typography */}
-      <section className="card-oled rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Type className="h-4 w-4 text-[#33F3FF]" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-white/50">
-              Apparence & Typographie
-            </h2>
+      {/* Section 2: Appearance & Typography */}
+      <section
+        id="settings-section-appearance"
+        className="scroll-mt-4 rounded-[16px] border border-white/[0.07] bg-[#18181A] p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#26272B] text-[#F4F4F6]">
+              <Type className="h-4 w-4" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">
+                Interface
+              </p>
+              <h2 className="text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-[#F4F4F6]">
+                Apparence & Typographie
+              </h2>
+            </div>
           </div>
-          <div className="w-56">
+
+          <div className="w-52">
             <Select
               value={currentFont}
               onValueChange={(val) => void patchPrefs({ ui_font: val as UiFontFamily })}
             >
-              <SelectTrigger aria-label="Police de l'application">
+              <SelectTrigger
+                aria-label="Police de l'application"
+                className="h-9 rounded-[10px] border-white/[0.10] bg-[#1E1F22] text-[12.5px] text-[#F4F4F6]"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -313,7 +428,7 @@ export function AudioSettingsView() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {UI_FONT_OPTIONS.map((opt) => {
             const isSelected = currentFont === opt.value;
             return (
@@ -322,185 +437,283 @@ export function AudioSettingsView() {
                 type="button"
                 onClick={() => void patchPrefs({ ui_font: opt.value })}
                 style={{ fontFamily: UI_FONT_STACKS[opt.value] }}
-                className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all duration-200 cursor-pointer ${
+                className={`group flex flex-col justify-between rounded-[12px] border p-3.5 text-left transition-all duration-120 active:scale-[0.985] cursor-pointer ${
                   isSelected
-                    ? "border-[#33F3FF]/50 bg-[#33F3FF]/10 text-white"
-                    : "border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]"
+                    ? "border-[rgba(56,155,255,0.45)] bg-[#26272B]"
+                    : "border-white/[0.07] bg-[#1E1F22] hover:border-white/[0.14] hover:bg-[#26272B]/70"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-sm font-semibold ${
-                      isSelected ? "text-[#33F3FF]" : "text-white"
-                    }`}
-                  >
-                    {opt.label}
-                  </span>
-                  <span className="text-xs text-white/55">Aa Bb 123</span>
+                  <span className="text-[14px] font-semibold text-[#F4F4F6]">{opt.label}</span>
+                  {isSelected ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(56,155,255,0.16)] px-2 py-0.5 text-[11px] font-medium text-[#7DD3FC]">
+                      <Check className="h-3 w-3" strokeWidth={2} />
+                      Active
+                    </span>
+                  ) : (
+                    <span className="text-[12px] text-[#848690] tabular-nums">Aa Bb 123</span>
+                  )}
                 </div>
-                <p className="mt-1 text-xs text-white/50">{opt.subtitle}</p>
+                <p className="mt-1.5 text-[12px] leading-[1.4] text-[#9A9BA3]">{opt.subtitle}</p>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Playback & Desktop Behavior */}
-      <section className="card-oled rounded-2xl p-5 space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-white/50">
-          Lecture & Comportement Bureau
-        </h2>
+      {/* Section 3: Playback & Desktop Behavior */}
+      <section
+        id="settings-section-playback"
+        className="scroll-mt-4 rounded-[16px] border border-white/[0.07] bg-[#18181A] p-5 space-y-4"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#26272B] text-[#F4F4F6]">
+            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">
+              Expérience
+            </p>
+            <h2 className="text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-[#F4F4F6]">
+              Lecture & Comportement Bureau
+            </h2>
+          </div>
+        </div>
 
-        <SettingRow
-          title="Enchaînement Gapless"
-          description="Précharge et décode la piste suivante sans coupure entre deux morceaux."
-          checked={preferences.gapless_playback ?? true}
-          onCheckedChange={(checked) => void patchPrefs({ gapless_playback: checked })}
-        />
-
-        <SettingRow
-          title="Radio automatique en fin de file"
-          description="Poursuit l'écoute avec des titres similaires lorsque la file se termine."
-          checked={preferences.autoplay_radio ?? true}
-          onCheckedChange={(checked) => void patchPrefs({ autoplay_radio: checked })}
-        />
-
-        <SettingRow
-          title="Réduire dans la zone de notification à la fermeture"
-          description="Maintient la lecture active en arrière-plan depuis l'icône Windows Tray."
-          checked={preferences.minimize_to_tray ?? false}
-          onCheckedChange={(checked) => void patchPrefs({ minimize_to_tray: checked })}
-        />
-
-        <SettingRow
-          title="Autoriser les contenus explicites (E)"
-          description="Affiche et lit les pistes marquées explicites."
-          checked={preferences.allow_explicit ?? true}
-          onCheckedChange={(checked) => void patchPrefs({ allow_explicit: checked })}
-        />
-
-        <SettingRow
-          title="Autoriser les contenus générés par IA"
-          description="Filtre par défaut les pistes identifiées comme générées par IA."
-          checked={preferences.allow_ai_content ?? false}
-          onCheckedChange={(checked) => void patchPrefs({ allow_ai_content: checked })}
-        />
+        <div className="divide-y divide-white/[0.06] rounded-[12px] border border-white/[0.07] bg-[#1E1F22]">
+          <SettingRow
+            title="Enchaînement Gapless"
+            description="Précharge et décode la piste suivante sans coupure entre deux morceaux."
+            checked={preferences.gapless_playback ?? true}
+            onCheckedChange={(checked) => void patchPrefs({ gapless_playback: checked })}
+          />
+          <SettingRow
+            title="Radio automatique en fin de file"
+            description="Poursuit l'écoute avec des titres similaires lorsque la file se termine."
+            checked={preferences.autoplay_radio ?? true}
+            onCheckedChange={(checked) => void patchPrefs({ autoplay_radio: checked })}
+          />
+          <SettingRow
+            title="Réduire dans la zone de notification à la fermeture"
+            description="Maintient la lecture active en arrière-plan depuis l'icône Windows Tray."
+            checked={preferences.minimize_to_tray ?? false}
+            onCheckedChange={(checked) => void patchPrefs({ minimize_to_tray: checked })}
+          />
+          <SettingRow
+            title="Autoriser les contenus explicites (E)"
+            description="Affiche et lit les pistes marquées explicites."
+            checked={preferences.allow_explicit ?? true}
+            onCheckedChange={(checked) => void patchPrefs({ allow_explicit: checked })}
+          />
+          <SettingRow
+            title="Autoriser les contenus générés par IA"
+            description="Filtre par défaut les pistes identifiées comme générées par IA."
+            checked={preferences.allow_ai_content ?? false}
+            onCheckedChange={(checked) => void patchPrefs({ allow_ai_content: checked })}
+          />
+        </div>
       </section>
 
-      {/* Automatic Updates (Velopack) */}
-      <section className="card-oled rounded-2xl p-5 space-y-4">
+      {/* Section 4: Automatic Updates (Velopack) */}
+      <section
+        id="settings-section-updates"
+        className="scroll-mt-4 rounded-[16px] border border-white/[0.07] bg-[#18181A] p-5 space-y-4"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#33F3FF]" />
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#26272B] text-[#7DD3FC]">
+              <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+            </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">Mises à jour automatiques</h2>
-              <p className="text-xs text-white/50 tabular-nums">
-                Version installée : v{updateInfo?.current_version ?? "0.2.0"}
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">
+                  Mises à jour
+                </p>
+                <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-[#D4D4D8] tabular-nums">
+                  v{updateInfo?.current_version ?? "0.2.7"}
+                </span>
+              </div>
+              <h2 className="mt-0.5 text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-[#F4F4F6]">
+                Mises à jour automatiques
+              </h2>
+              <p className="text-[12.5px] text-[#9A9BA3]">
                 {updateInfo?.is_installed
-                  ? " • Installateur Velopack actif"
-                  : " • Mode portable / développement"}
+                  ? "Canal stable Velopack actif · vérification automatique au démarrage"
+                  : "Mode portable / développement · installez via le Setup pour les mises à jour auto"}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {updateInfo?.pending_restart && updateInfo.available_version ? (
-              <Button size="sm" onClick={() => void applyAndRestart()}>
-                <RotateCcw className="h-3.5 w-3.5" />
+              <button
+                type="button"
+                onClick={() => void applyAndRestart()}
+                className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[#F4F4F6] px-3.5 text-[13px] font-semibold text-[#141416] transition-all duration-120 hover:bg-white active:scale-[0.98] cursor-pointer tabular-nums"
+              >
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Redémarrer vers v{updateInfo.available_version}
-              </Button>
+              </button>
             ) : updateInfo?.update_available && updateInfo.available_version ? (
-              <Button
-                size="sm"
+              <button
+                type="button"
                 disabled={downloadingUpdate}
                 onClick={() => void downloadUpdate()}
+                className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[#F4F4F6] px-3.5 text-[13px] font-semibold text-[#141416] transition-all duration-120 hover:bg-white active:scale-[0.98] disabled:opacity-60 cursor-pointer tabular-nums"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                 {downloadingUpdate
                   ? `Téléchargement ${downloadPercent} %`
                   : `Télécharger v${updateInfo.available_version}`}
-              </Button>
+              </button>
             ) : (
-              <Button
-                variant="secondary"
-                size="sm"
+              <button
+                type="button"
                 disabled={checkingUpdate || downloadingUpdate}
                 onClick={() => void checkForUpdates({ silent: false })}
+                className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-white/[0.10] bg-[#26272B] px-3.5 text-[13px] font-medium text-[#F4F4F6] transition-all duration-120 hover:border-white/[0.18] hover:bg-[#2E3036] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin" : ""}`} />
-                {checkingUpdate ? "Vérification..." : "Rechercher une mise à jour"}
-              </Button>
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin" : ""}`}
+                  strokeWidth={1.75}
+                />
+                {checkingUpdate ? "Vérification…" : "Rechercher une mise à jour"}
+              </button>
             )}
           </div>
         </div>
 
         {downloadingUpdate && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-white/60 tabular-nums">
-              <span>
+          <div className="rounded-[12px] border border-white/[0.06] bg-[#1E1F22] p-3.5 space-y-2">
+            <div className="flex items-center justify-between text-[12px] font-medium tabular-nums">
+              <span className="text-[#9A9BA3]">
                 {updateInfo?.is_delta
-                  ? "Téléchargement de la mise à jour delta..."
-                  : "Téléchargement de la mise à jour..."}
+                  ? "Téléchargement de la mise à jour delta…"
+                  : "Téléchargement de la mise à jour…"}
               </span>
-              <span>{downloadPercent} %</span>
+              <span className="text-[#F4F4F6]">{downloadPercent} %</span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#26272B]">
               <div
-                className="h-full rounded-full bg-[#33F3FF] transition-[width] duration-150"
-                style={{ width: `${downloadPercent}%` }}
+                className="h-full rounded-full transition-[width] duration-150"
+                style={{
+                  width: `${Math.max(4, downloadPercent)}%`,
+                  backgroundColor: "#389BFF",
+                  backgroundImage:
+                    "repeating-linear-gradient(-45deg, rgba(255,255,255,0.18) 0px, rgba(255,255,255,0.18) 5px, transparent 5px, transparent 10px)",
+                }}
               />
             </div>
           </div>
         )}
 
         {updateInfo?.update_available && updateInfo.available_version && !downloadingUpdate && (
-          <div className="rounded-xl border border-[#33F3FF]/25 bg-[#33F3FF]/[0.06] p-3 text-xs text-white/80 space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#33F3FF]">
-                {updateInfo.pending_restart
-                  ? `Version v${updateInfo.available_version} prête à être appliquée`
-                  : `Nouvelle version v${updateInfo.available_version} disponible`}
-              </span>
-              {updateInfo.download_size_bytes ? (
-                <span className="text-white/50 tabular-nums">
-                  {updateInfo.is_delta ? "Delta • " : ""}
-                  {(updateInfo.download_size_bytes / (1024 * 1024)).toFixed(1)} Mo
+          <div className="rounded-[12px] border border-[rgba(56,155,255,0.25)] bg-[#1E1F22] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-[rgba(56,155,255,0.16)] px-2.5 py-0.5 text-[11px] font-medium text-[#7DD3FC] tabular-nums">
+                  {updateInfo.pending_restart
+                    ? `v${updateInfo.available_version} prête`
+                    : `v${updateInfo.available_version} disponible`}
                 </span>
-              ) : null}
+                {updateInfo.download_size_bytes ? (
+                  <span className="text-[12px] text-[#848690] tabular-nums">
+                    {updateInfo.is_delta ? "Delta · " : ""}
+                    {(updateInfo.download_size_bytes / (1024 * 1024)).toFixed(1)} Mo
+                  </span>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={openUpdatePopup}
+                className="text-[12px] font-medium text-[#7DD3FC] hover:underline cursor-pointer"
+              >
+                Afficher les détails
+              </button>
             </div>
             {updateInfo.release_notes && (
-              <p className="text-white/60 whitespace-pre-line">{updateInfo.release_notes}</p>
+              <p className="text-[12.5px] leading-[1.45] text-[#9A9BA3] whitespace-pre-line">
+                {updateInfo.release_notes}
+              </p>
             )}
           </div>
         )}
 
-        {updateError && <p className="text-xs text-red-400">{updateError}</p>}
+        {updateError && (
+          <p className="rounded-[10px] border border-red-500/20 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">
+            {updateError}
+          </p>
+        )}
       </section>
 
-      {/* Account & Data */}
-      <section className="card-oled flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Compte & Données Locales</h2>
-          <p className="text-xs text-white/55 mt-0.5 tabular-nums">
-            {authenticated
-              ? `Session TIDAL active (ID ${userId ?? "—"} • ${countryCode ?? "—"})`
-              : "Aucune session TIDAL active"}
-          </p>
+      {/* Section 5: Account & Local Data */}
+      <section
+        id="settings-section-account"
+        className="scroll-mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-white/[0.07] bg-[#18181A] p-5"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#26272B] text-[#F4F4F6]">
+            <UserCheck className="h-4 w-4" strokeWidth={1.75} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-[#F4F4F6]">
+                Compte & Données Locales
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  authenticated
+                    ? "bg-[rgba(16,185,129,0.15)] text-[#6EE7B7]"
+                    : "bg-white/[0.07] text-[#9A9BA3]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    authenticated ? "bg-[#6EE7B7]" : "bg-[#848690]"
+                  }`}
+                />
+                {authenticated ? "Connecté" : "Hors ligne"}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[12.5px] text-[#9A9BA3] tabular-nums">
+              {authenticated
+                ? `Session TIDAL active · ID ${userId ?? "—"} · ${countryCode ?? "—"}`
+                : "Aucune session TIDAL active"}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => void commands.openDataFolder()}>
-            <FolderOpen className="h-3.5 w-3.5" />
+          <button
+            type="button"
+            onClick={() => void commands.openDataFolder()}
+            className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-white/[0.10] bg-[#26272B] px-3.5 text-[13px] font-medium text-[#F4F4F6] transition-all duration-120 hover:border-white/[0.18] hover:bg-[#2E3036] active:scale-[0.98] cursor-pointer"
+          >
+            <FolderOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
             Dossier de données
-          </Button>
+          </button>
           {authenticated && (
-            <Button variant="destructive" size="sm" onClick={() => void handleLogout()}>
-              <LogOut className="h-3.5 w-3.5" />
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-red-500/25 bg-red-500/12 px-3.5 text-[13px] font-medium text-red-300 transition-all duration-120 hover:bg-red-500/20 active:scale-[0.98] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
               Déconnexion
-            </Button>
+            </button>
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+function MetricCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[10px] border border-white/[0.06] bg-[#26272B]/65 px-3 py-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#848690]">{label}</p>
+      <p className="mt-1 text-[13.5px] font-semibold text-[#F4F4F6] tabular-nums">{value}</p>
     </div>
   );
 }
@@ -514,10 +727,10 @@ interface SettingRowProps {
 
 function SettingRow({ title, description, checked, onCheckedChange }: SettingRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors duration-120 hover:bg-white/[0.025]">
       <div className="space-y-0.5">
-        <p className="text-sm font-medium text-white">{title}</p>
-        <p className="text-xs text-white/60">{description}</p>
+        <p className="text-[13.5px] font-medium text-[#F4F4F6]">{title}</p>
+        <p className="text-[12.5px] leading-[1.4] text-[#9A9BA3]">{description}</p>
       </div>
       <Switch aria-label={title} checked={checked} onCheckedChange={onCheckedChange} />
     </div>

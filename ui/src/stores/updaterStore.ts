@@ -8,11 +8,15 @@ interface UpdaterStoreState {
   downloading: boolean;
   downloadPercent: number;
   error: string | null;
+  popupOpen: boolean;
+  dismissedVersion: string | null;
   loadStatus: () => Promise<AppUpdateInfo | null>;
-  checkForUpdates: (options?: { silent?: boolean }) => Promise<AppUpdateInfo | null>;
+  checkForUpdates: (options?: { silent?: boolean; openPopupIfAvailable?: boolean }) => Promise<AppUpdateInfo | null>;
   downloadUpdate: () => Promise<AppUpdateInfo | null>;
   applyAndRestart: () => Promise<void>;
   setProgress: (percent: number, stage: string) => void;
+  openPopup: () => void;
+  dismissPopup: () => void;
 }
 
 export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
@@ -21,6 +25,8 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
   downloading: false,
   downloadPercent: 0,
   error: null,
+  popupOpen: false,
+  dismissedVersion: null,
 
   loadStatus: async () => {
     try {
@@ -37,13 +43,28 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
 
   checkForUpdates: async (options) => {
     const silent = options?.silent ?? false;
+    const openPopupIfAvailable = options?.openPopupIfAvailable ?? false;
     if (get().checking) return get().info;
     set({ checking: true, error: null });
     try {
       const res = await commands.checkForUpdates();
       if (res.status === "ok") {
         const info = res.data;
-        set({ info, checking: false, error: null });
+        const hasUpdate = Boolean(
+          info.is_installed &&
+            info.available_version &&
+            (info.update_available || info.pending_restart),
+        );
+        const shouldOpenPopup =
+          openPopupIfAvailable &&
+          hasUpdate &&
+          get().dismissedVersion !== info.available_version;
+        set((state) => ({
+          info,
+          checking: false,
+          error: null,
+          popupOpen: shouldOpenPopup ? true : state.popupOpen,
+        }));
         if (!silent) {
           if (!info.is_installed) {
             toast.info("Mode portable / dev : installez TideNative via le Setup pour activer les mises à jour automatiques.");
@@ -55,12 +76,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
               },
             });
           } else if (info.update_available && info.available_version) {
-            toast.info(`Nouvelle version TideNative v${info.available_version} disponible`, {
-              action: {
-                label: "Télécharger",
-                onClick: () => void get().downloadUpdate(),
-              },
-            });
+            set({ popupOpen: true });
           } else {
             toast.success(`TideNative v${info.current_version} est déjà à jour.`);
           }
@@ -129,4 +145,12 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
       set({ downloading: false });
     }
   },
+
+  openPopup: () => set({ popupOpen: true }),
+
+  dismissPopup: () =>
+    set((state) => ({
+      popupOpen: false,
+      dismissedVersion: state.info?.available_version ?? state.dismissedVersion,
+    })),
 }));

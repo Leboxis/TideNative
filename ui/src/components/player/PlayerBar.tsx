@@ -21,7 +21,6 @@ import { MatrixOrbCanvas } from "@/components/player/MatrixOrbCanvas";
 import { PlayerBarVisualizer } from "@/components/player/PlayerBarVisualizer";
 import { Scrubber } from "@/components/player/Scrubber";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { coverUrl } from "@/lib/covers";
@@ -34,7 +33,6 @@ export function PlayerBar() {
   const currentTrack = usePlaybackStore((s) => s.currentTrack);
   const currentPalette = usePlaybackStore((s) => s.currentPalette);
   const playbackState = usePlaybackStore((s) => s.playbackState);
-  const activeFormat = usePlaybackStore((s) => s.activeFormat);
   const durationMs = usePlaybackStore((s) => s.durationMs);
   const preferences = usePlaybackStore((s) => s.preferences);
   const favoriteIds = useLibraryStore((s) => s.favoriteIds);
@@ -255,60 +253,13 @@ export function PlayerBar() {
           />
         </div>
 
-        {/* Right: Bar visualizer + Signal Path Popover + Volume + Queue */}
+        {/* Right: Bar visualizer + Volume + Queue */}
         <div className="flex w-[30%] items-center justify-end gap-2">
-          <PlayerBarVisualizer active={isPlaying} className="hidden xl:flex" />
-
-          {currentTrack && activeFormat && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Afficher la chaîne audio WASAPI"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 xl:px-2.5 py-1 text-[11px] font-medium text-white/80 hover:border-white/20 hover:text-white transition-colors cursor-pointer tabular-nums"
-                >
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      activeFormat.is_bit_perfect ? "bg-[#30D158]" : "bg-[#33F3FF]"
-                    }`}
-                  />
-                  <span className="hidden 2xl:inline">{activeFormat.codec}</span>
-                  <span>
-                    {`${activeFormat.source_pcm.bits_per_sample}b/${Math.round(activeFormat.source_pcm.sample_rate / 1000)}k`}
-                  </span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-80">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Chaîne Audio WASAPI</span>
-                    {activeFormat.is_bit_perfect && <Badge variant="bitperfect">Bit-Perfect</Badge>}
-                  </div>
-                  <dl className="grid grid-cols-2 gap-y-1.5 text-xs">
-                    <dt className="text-white/60">Codec</dt>
-                    <dd className="text-right font-medium text-white">{activeFormat.codec}</dd>
-                    <dt className="text-white/60">Source PCM</dt>
-                    <dd className="text-right font-medium text-white tabular-nums">
-                      {activeFormat.source_pcm.bits_per_sample}-bit /{" "}
-                      {(activeFormat.source_pcm.sample_rate / 1000).toFixed(1)} kHz
-                    </dd>
-                    <dt className="text-white/60">Conteneur DAC</dt>
-                    <dd className="text-right font-medium text-white tabular-nums">
-                      {activeFormat.dac_container_bits}-bit ({activeFormat.dac_valid_bits}b valides)
-                    </dd>
-                    <dt className="text-white/60">Mode</dt>
-                    <dd className="text-right font-medium text-white">
-                      {activeFormat.is_exclusive ? "WASAPI Exclusif" : "WASAPI Partagé"}
-                    </dd>
-                    <dt className="text-white/60">Sortie</dt>
-                    <dd className="text-right truncate font-medium text-white">
-                      {activeFormat.device_name}
-                    </dd>
-                  </dl>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+          <PlayerBarVisualizer
+            active={isPlaying}
+            accentColor={currentPalette.accent}
+            className="hidden xl:flex"
+          />
 
           <div className="flex items-center gap-2 w-24 xl:w-28 shrink-0">
             <ActionTooltip
